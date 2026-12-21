@@ -1,0 +1,40 @@
+name: Build (Windows x64)
+
+on:
+  push:
+  workflow_dispatch:
+    inputs:
+      configuration:
+        description: Build configuration
+        type: choice
+        options: [Release, Debug]
+        default: Release
+
+jobs:
+  build:
+    runs-on: windows-2025
+    env:
+      CONFIG: ${{ inputs.configuration || 'Release' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: microsoft/setup-msbuild@v2
+
+      - uses: nuget/setup-nuget@v2
+
+      - name: Restore NuGet packages
+        run: nuget restore TombEngine.sln
+
+      - name: Build
+        run: msbuild TombEngine.sln /m /p:Configuration=${{ env.CONFIG }} /p:Platform=x64 /v:minimal
+
+      - name: Upload runtime
+        uses: actions/upload-artifact@v4
+        with:
+          name: TombEngine-${{ env.CONFIG }}-x64-${{ github.sha }}
+          path: |
+            Build/${{ env.CONFIG }}/Bin/x64
+            Build/${{ env.CONFIG }}/Shaders
+            Build/${{ env.CONFIG }}/Scripts
+          if-no-files-found: error
+          retention-days: 30
