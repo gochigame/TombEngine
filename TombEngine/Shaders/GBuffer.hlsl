@@ -106,8 +106,14 @@ PixelShaderInput VSItems(VertexShaderInput input)
 	return output;
 }
 
+#ifdef BATCHED
+PixelShaderInput VSInstancedStatics(VertexShaderInput input)
+{
+	uint InstanceID = GetBatchedStaticIndex(input.BoneIndex);
+#else
 PixelShaderInput VSInstancedStatics(VertexShaderInput input, uint InstanceID : SV_InstanceID)
 {
+#endif
 	PixelShaderInput output;
 
 	// Calculate vertex effects

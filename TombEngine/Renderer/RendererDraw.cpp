@@ -1802,8 +1802,11 @@ namespace TEN::Renderer
 
 		// Prepare scene to draw.
 		auto time1 = std::chrono::high_resolution_clock::now();
+		_perfLast = time1;
+		_perfFrameStart = time1;
 		CollectMirrors(view);
 		CollectRooms(view, false);
+		MarkPerf(PerfSlot::Collect);
 		auto time = std::chrono::high_resolution_clock::now();
 		_timeRoomsCollector = (std::chrono::duration_cast<ns>(time - time1)).count() / 1000000;
 		time1 = time;
@@ -1848,6 +1851,8 @@ namespace TEN::Renderer
 		auto time2 = std::chrono::high_resolution_clock::now();
 		_timeUpdate = (std::chrono::duration_cast<ns>(time2 - time1)).count() / 1000000;
 		time1 = time2;
+
+		MarkPerf(PerfSlot::Prepare);
 
 		// Bind constant buffers.
 		BindConstantBufferVS(ConstantBufferRegister::Camera, _cbCameraMatrices.get());
@@ -1960,8 +1965,13 @@ namespace TEN::Renderer
 		pRenderViewPtrs[2] = _emissiveAndRoughnessRenderTarget.RenderTargetView.Get();
 		_context->OMSetRenderTargets(3, &pRenderViewPtrs[0], _renderTarget.DepthStencilView.Get());
 
+		MarkPerf(PerfSlot::Sky);
+		PrepareStaticBatches(view);
+		MarkPerf(PerfSlot::Batches);
+
 		// Render G-Buffer pass.
 		DoRenderPass(RendererPass::GBuffer, view, true);
+		MarkPerf(PerfSlot::GBuffer);
 
 		// Calculate ambient occlusion.
 		if (g_GameFlow->GetSettings()->Graphics.AmbientOcclusion && g_Configuration.EnableAmbientOcclusion)
@@ -1978,11 +1988,15 @@ namespace TEN::Renderer
 
 		DoRenderPass(RendererPass::Opaque, view, true);
 		DoRenderPass(RendererPass::Additive, view, true);
+		MarkPerf(PerfSlot::Opaque);
 		DoRenderPass(RendererPass::CollectTransparentFaces, view, false);
 		SortTransparentFaces(view);
 
 		DoRenderPass(RendererPass::Transparent, view, true);
 		DoRenderPass(RendererPass::GunFlashes, view, true); // HACK: Gunflashes are drawn after everything because they are near camera.
+
+		_staticBatchesReady = false;
+		MarkPerf(PerfSlot::Sorted);
 
 		// Draw 3D debug lines and triangles.
 		DrawLines3D(view);
@@ -2034,6 +2048,12 @@ namespace TEN::Renderer
 			DrawDisplaySprites(view, false);
 
 			DrawDebugRenderTargets(view);
+			if (_staticModeTextTime > 0)
+			{
+				static const char* names[] = { "0: original", "1: small uploads", "2: batches", "3: batches, skip < 2 px", "4: batches, skip < 5 px" };
+				AddString(std::string("Static mode ") + names[_staticMode], Vector2(400, 560), Color(1.0f, 1.0f, 1.0f), 0.7f, (int)PrintStringFlags::Center | (int)PrintStringFlags::Outline);
+				_staticModeTextTime--;
+			}
 			DrawAllStrings();
 			DrawDisplaySprites(view, true);
 		}
@@ -2041,6 +2061,12 @@ namespace TEN::Renderer
 		time2 = std::chrono::high_resolution_clock::now();
 		_timeFrame = (std::chrono::duration_cast<ns>(time2 - time1)).count() / 1000000;
 		time1 = time2;
+
+		MarkPerf(PerfSlot::Post);
+		int staticCount = 0;
+		for (const auto& [id, statics] : view.SortedStaticsToDraw)
+			staticCount += (int)statics.size();
+		EndPerfFrame(staticCount, (int)view.RoomsToDraw.size());
 
 		ClearScene();
 		CalculateFrameRate();
@@ -2702,6 +2728,9 @@ namespace TEN::Renderer
 				auto statics = it->second;
 
 				auto* refStatic = statics[0];
+				if (_staticBatchesReady && _currentMirror == nullptr && _staticIsBatched[Statics.GetIndex(refStatic->ObjectNumber)])
+					continue;
+
 				auto& refStaticObj = GetStaticRendererObject(refStatic->ObjectNumber);
 				if (refStaticObj.ObjectMeshes.size() == 0)
 					continue;
@@ -2746,7 +2775,7 @@ namespace TEN::Renderer
 
 					if (instancesCount > 0)
 					{
-						UpdateConstantBuffer(_stInstancedStaticMeshBuffer, _cbInstancedStaticMeshBuffer);
+						UpdateInstancedStatics(instancesCount);
 
 						bool bindTextureAndMaterialsRequired = true;
 
@@ -2784,6 +2813,9 @@ namespace TEN::Renderer
 					}
 				}
 			}
+
+			if (_staticBatchesReady && _currentMirror == nullptr)
+				DrawStaticBatches(rendererPass);
 #endif
 		}
 		else
@@ -3915,7 +3947,7 @@ namespace TEN::Renderer
 		_stInstancedStaticMeshBuffer.StaticMeshes[0].Ambient = objectInfo->Room->AmbientLight;
 		_stInstancedStaticMeshBuffer.StaticMeshes[0].LightMode = (int)GetStaticRendererObject(objectInfo->Static->ObjectNumber).ObjectMeshes[0]->LightMode;
 		BindInstancedStaticLights(objectInfo->Static->LightsToDraw, 0);
-		UpdateConstantBuffer(_stInstancedStaticMeshBuffer, _cbInstancedStaticMeshBuffer);
+		UpdateInstancedStatics(1);
 
 		SetBlendMode(objectInfo->BlendMode);
 		SetAlphaTest(AlphaTestMode::None, ALPHA_TEST_THRESHOLD);

@@ -138,6 +138,11 @@ namespace TEN::Renderer::Utils
 		LoadAAShaders(width, height, recompileAAShaders); 
 		LoadCommonShaders();
 		LoadPostprocessShaders();
+
+		// Loaded last to keep indices of other precompiled shaders.
+		D3D_SHADER_MACRO batched[] = { "BATCHED", "", nullptr, nullptr };
+		Load(Shader::BatchedStatics, "InstancedStatics", "", ShaderType::PixelAndVertex, batched);
+		Load(Shader::GBufferBatchedStatics, "GBuffer", "InstancedStatics", ShaderType::Vertex, batched);
 	}
 
 	void ShaderManager::Bind(Shader shader, bool forceNull)

@@ -591,6 +591,12 @@ namespace TEN::Input
 		}
 		dbFullscreen = !((KeyMap[OIS::KC_LMENU] || KeyMap[OIS::KC_RMENU]) && KeyMap[OIS::KC_RETURN]);
 
+		// Switch static drawing mode (experiment).
+		static bool dbStaticMode = true;
+		if (KeyMap[OIS::KC_F8] && dbStaticMode)
+			g_Renderer.SwitchStaticMode();
+		dbStaticMode = !KeyMap[OIS::KC_F8];
+
 		if (!DebugMode)
 			return;
 

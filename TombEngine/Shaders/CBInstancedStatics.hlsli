@@ -14,9 +14,22 @@ struct InstancedStatic
     uint4 LightInfo;
 };
 
+#ifdef BATCHED
+
+StructuredBuffer<InstancedStatic> StaticMeshes : register(t14);
+
+uint GetBatchedStaticIndex(uint4 boneIndex)
+{
+    return boneIndex.x | (boneIndex.y << 8) | (boneIndex.z << 16);
+}
+
+#else
+
 cbuffer CBInstancedStatics : register(b3)
 {
     InstancedStatic StaticMeshes[INSTANCED_STATIC_MESH_BUCKET_SIZE];
 };
+
+#endif
 
 #endif // CBINSTANCEDSTATICSSHADER

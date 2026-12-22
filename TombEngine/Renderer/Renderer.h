@@ -235,6 +235,50 @@ namespace TEN::Renderer
 		std::vector<Vertex> _staticsVertices;
 		std::vector<int> _staticsIndices;
 
+		// Static batching (experiment): 0 = original, 1 = small instance uploads, 2 = 1 + batches of statics
+		// with a unique mesh, 3 and 4 = 2 + skipping statics smaller than 2 / 5 pixels in radius.
+
+		struct StaticBatch
+		{
+			const RendererBucket* Bucket	 = nullptr;
+			std::vector<int>	  Indices	 = {};
+			int					  StartIndex = 0;
+			int					  NumIndices = 0;
+		};
+
+		int										 _staticMode		  = 2;
+		int										 _staticModeTextTime  = 0;
+		bool									 _staticBatchesReady  = false;
+		std::vector<bool>						 _staticIsBatched	  = {}; // Key = static ID.
+		std::vector<StaticBatch>				 _staticBatches		  = {};
+		std::vector<int>						 _staticBatchIndices  = {};
+		ComPtr<ID3D11Buffer>					 _staticInstances	  = nullptr;
+		ComPtr<ID3D11ShaderResourceView>		 _staticInstancesView = nullptr;
+		int										 _staticInstancesSize = 0;
+		ComPtr<ID3D11Buffer>					 _staticBatchIndexBuffer	 = nullptr;
+		int										 _staticBatchIndexBufferSize = 0;
+
+		void LoadStaticMode();
+		void PrepareStaticBatches(RenderView& view);
+		void DrawStaticBatches(RendererPass rendererPass);
+		void UpdateInstancedStatics(int count);
+		bool IsStaticTooSmall(const RenderView& view, const BoundingSphere& sphere) const;
+
+		// Frame profile (experiment), microseconds summed over PERF_FRAMES frames and written to the log.
+
+		static constexpr auto PERF_FRAMES = 60;
+		enum class PerfSlot { Collect, Prepare, Sky, Batches, GBuffer, Opaque, Sorted, Post, Frame, Count };
+
+		std::array<double, (int)PerfSlot::Count>			  _perfTimes		 = {};
+		std::chrono::high_resolution_clock::time_point		  _perfLast			 = {};
+		std::chrono::high_resolution_clock::time_point		  _perfFrameStart	 = {};
+		int													  _perfFrames		 = 0;
+		long long											  _perfDrawCalls	 = 0;
+		long long											  _constantBufferBytes = 0;
+
+		void MarkPerf(PerfSlot slot);
+		void EndPerfFrame(int staticCount, int roomCount);
+
 		// Rooms and collector
 
 		std::vector<RendererRoom> _rooms;
@@ -620,6 +664,7 @@ namespace TEN::Renderer
 		{
 			cb.UpdateData(data, _context.Get());
 			_numConstantBufferUpdates++;
+			_constantBufferBytes += sizeof(C);
 		}
 
 		template <typename C>
@@ -774,6 +819,7 @@ namespace TEN::Renderer
 		void DrawDebugInfo(RenderView& view);
 		void DrawDebugRenderTargets(RenderView& view);
 		void SwitchDebugPage(bool goBack);
+		void SwitchStaticMode();
 		RendererDebugPage GetCurrentDebugPage();
 
 		void ChangeScreenResolution(int width, int height, bool windowed);

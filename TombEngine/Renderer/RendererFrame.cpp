@@ -576,6 +576,9 @@ namespace TEN::Renderer
 			if (!isRoomReflected && !renderView.Camera.Frustum.SphereInFrustum(rendererStatic.Sphere.Center, rendererStatic.Sphere.Radius))
 				continue;
 
+			if (!isRoomReflected && IsStaticTooSmall(renderView, rendererStatic.Sphere))
+				continue;
+
 			// Collect lights.
 			auto lights = std::vector<RendererLight*>{};
 			auto cachedRoomLights = std::vector<RendererLightNode>{};
