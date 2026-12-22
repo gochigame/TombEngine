@@ -10,7 +10,7 @@ from pathlib import Path
 fxc, shaders, source, out = sys.argv[1], Path(sys.argv[2]), Path(sys.argv[3]).read_text(encoding="utf-8-sig"), Path(sys.argv[4]).resolve()
 FLAGS = ["/nologo", "/Zpr", "/Ges", "/O3", "/Gis"]
 SMAA = ["SMAA_RT_METRICS float4(1.0 / 2560, 1.0 / 1440, 2560, 1440)", "SMAA_PRESET_ULTRA", "SMAA_HLSL_4_1 1"]
-LOAD = re.compile(r'\bLoad\(Shader::\w+, "(\w+)", "(\w*)", ShaderType::(\w+)(?:, ([\w.()]+))?(?:, \w+)?\);')
+LOAD = re.compile(r'\bLoad\(Shader::\w+, "(\w+)", "(\w*)", ShaderType::(\w+)(?:, ([\w.()]+|\{\}))?(?:, \w+)?\);')
 
 
 def body(name):
@@ -21,13 +21,13 @@ def body(name):
 def loads(name):
     """The Load calls of a ShaderManager function in order, called functions included."""
     text = body(name)
-    macros = {m[1]: [m[2]] for m in re.finditer(r'(\w+)\[\] = \{ "(\w+)", ""', text)}
+    macros = {m[1]: [m[2]] for m in re.finditer(r'(\w+)\["(\w+)"\] = "";', text)}
     for line in text.splitlines()[1:]:
         if called := re.match(r"\s*(Load\w+)\(", line):
             if called[1] != "Load":
                 yield from loads(called[1])
         if m := LOAD.search(line):
-            yield m[1], m[2], m[3], SMAA if m[4] == "defines.data()" else macros[m[4]] if m[4] else []
+            yield m[1], m[2], m[3], SMAA if m[4] == "defines" else macros[m[4]] if m[4] and m[4] != "{}" else []
 
 
 out.mkdir(parents=True, exist_ok=True)
