@@ -102,7 +102,7 @@ namespace TEN::Renderer
 		auto text = std::stringstream{};
 		text.precision(1);
 		text << std::fixed << "F8 statics: " << names[_staticMode] << "   F7 portals: " << (_usePortals ? "on" : "off")
-			 << "   " << _fps << " fps, engine " << _perfSmoothFrame << " ms, " << _numDrawCalls << " draws   (F6 hides)";
+			 << "   " << _fps << " fps, engine " << _perfSmoothFrame << " ms, " << _numDrawCalls << " draws   (F4 hides)";
 		AddString(text.str(), Vector2(400, 575), Color(1.0f, 1.0f, 1.0f), 0.45f, (int)PrintStringFlags::Center | (int)PrintStringFlags::Outline);
 	}
 

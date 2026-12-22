@@ -604,9 +604,9 @@ namespace TEN::Input
 		dbPortals = !KeyMap[OIS::KC_F7];
 
 		static bool dbHideMode = true;
-		if (KeyMap[OIS::KC_F6] && dbHideMode)
+		if (KeyMap[OIS::KC_F4] && dbHideMode)
 			g_Renderer.HideStaticMode();
-		dbHideMode = !KeyMap[OIS::KC_F6];
+		dbHideMode = !KeyMap[OIS::KC_F4];
 
 		if (!DebugMode)
 			return;
