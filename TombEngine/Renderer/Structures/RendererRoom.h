@@ -23,6 +23,7 @@ namespace TEN::Renderer::Structures
 		short RoomNumber;
 		Vector4 AmbientLight;
 		Vector4 ViewPort;
+		std::vector<Vector4> WalkedViewPorts;
 		std::vector<RendererBucket> Buckets;
 		std::vector<RendererLight> Lights;
 		std::vector<RendererStatic> Statics;

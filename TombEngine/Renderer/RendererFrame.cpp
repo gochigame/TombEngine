@@ -34,8 +34,6 @@ namespace TEN::Renderer
 	{
 		constexpr auto VIEW_PORT = Vector4(-1.0f, -1.0f, 1.0f, 1.0f);
 
-		_visitedRoomsStack.clear();
-
 		for (int i = 0; i < g_Level.Rooms.size(); i++)
 		{
 			auto& room = _rooms[i];
@@ -47,6 +45,7 @@ namespace TEN::Renderer
 			room.Decals.clear();
 			room.Visited = false;
 			room.ViewPort = VIEW_PORT;
+			room.WalkedViewPorts.clear();
 
 			for (auto& door : room.Doors)
 			{
@@ -303,22 +302,14 @@ namespace TEN::Renderer
 
 	void Renderer::GetVisibleRooms(short from, short to, Vector4 viewPort, bool water, int count, bool onlyRooms, RenderView& renderView)
 	{
-		// FIXME: This is an urgent hack to fix stack overflow crashes.
-		// See https://github.com/MontyTRC89/TombEngine/issues/947 for details.
-		// NOTE by MontyTRC: I'd keep this as a failsafe solution for 0.00000001% of cases we could have problems
-
-		int stackSize = (int)_visitedRoomsStack.size();
-		int stackMinIndex = std::max(0, int(stackSize - 5));
-
-		for (int i = stackSize - 1; i >= stackMinIndex; i--)
+		// Viewports only shrink along a path, so a room already walked with a viewport containing this one can't reveal
+		// anything new. This stops both portal rings and repeated walks through branching portals.
+		for (const auto& walked : _rooms[to].WalkedViewPorts)
 		{
-			if (_visitedRoomsStack[i] == to)
-			{
-				TENLog("Circle detected in room " + std::to_string(to), LogLevel::Warning, LogConfig::Debug);
+			if (walked.x <= viewPort.x && walked.y <= viewPort.y && walked.z >= viewPort.z && walked.w >= viewPort.w)
 				return;
-			}
 		}
-		
+
 		static constexpr int MAX_SEARCH_DEPTH = 64;
 		if (_rooms[to].Visited && count > MAX_SEARCH_DEPTH)
 		{
@@ -328,7 +319,7 @@ namespace TEN::Renderer
 			return;
 		}
 
-		_visitedRoomsStack.push_back(to);
+		_rooms[to].WalkedViewPorts.push_back(viewPort);
 
 		_numGetVisibleRoomsCalls++;
 
@@ -393,8 +384,6 @@ namespace TEN::Renderer
 			if (from != door->RoomNumber && CheckPortal(to, door, viewPort, &clipPort, renderView))
 				GetVisibleRooms(to, door->RoomNumber, clipPort, water, count + 1, onlyRooms, renderView);
 		}
-
-		_visitedRoomsStack.pop_back();
 	}
 
 	void Renderer::CollectMirrors(RenderView& renderView)

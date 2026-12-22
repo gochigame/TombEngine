@@ -210,7 +210,6 @@ namespace TEN::Renderer
 
 		std::vector<RendererRoom> _rooms;
 		bool _invalidateCache;
-		std::vector<short> _visitedRoomsStack;
 
 		// Lights
 
