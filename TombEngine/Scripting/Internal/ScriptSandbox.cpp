@@ -337,6 +337,14 @@ namespace TEN::Scripting::Sandbox
 		if (IsInternalKey(state, 2))
 			return 0;
 
+		// Types without fields use a table instead of a function.
+		if (lua_istable(state, lua_upvalueindex(1)))
+		{
+			lua_pushvalue(state, 2);
+			lua_rawget(state, lua_upvalueindex(1));
+			return 1;
+		}
+
 		lua_pushvalue(state, lua_upvalueindex(1));
 		lua_pushvalue(state, 1);
 		lua_pushvalue(state, 2);
