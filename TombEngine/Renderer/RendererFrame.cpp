@@ -55,7 +55,10 @@ namespace TEN::Renderer
 			}
 		}
 
-		GetVisibleRooms(NO_VALUE, renderView.Camera.RoomNumber, VIEW_PORT, false, 0, onlyRooms, renderView);
+		if (_usePortals)
+			GetVisibleRooms(NO_VALUE, renderView.Camera.RoomNumber, VIEW_PORT, false, 0, onlyRooms, renderView);
+		else
+			CollectRoomsInFrustum(renderView, onlyRooms);
 
 		_invalidateCache = false;
 
@@ -577,13 +580,14 @@ namespace TEN::Renderer
 				continue;
 
 			// Collect lights.
-			auto lights = std::vector<RendererLight*>{};
-			auto cachedRoomLights = std::vector<RendererLightNode>{};
+			auto& lights = rendererStatic.LightsToDraw;
+			lights.clear();
 			if (rendererObj.ObjectMeshes.front()->LightMode != LightMode::Static)
 			{
 				if (rendererStatic.CacheLights || _invalidateCache)
 				{
 					// Collect all lights and return cached light for next frames.
+					auto cachedRoomLights = std::vector<RendererLightNode>{};
 					CollectLights(rendererStatic.Pose.Position.ToVector3(), ITEM_LIGHT_COLLECTION_RADIUS, rendererRoom.RoomNumber, NO_VALUE, false, false, &cachedRoomLights, &lights);
 					rendererStatic.CacheLights = false;
 					rendererStatic.CachedRoomLights = cachedRoomLights;
@@ -594,8 +598,6 @@ namespace TEN::Renderer
 					CollectLights(rendererStatic.Pose.Position.ToVector3(), ITEM_LIGHT_COLLECTION_RADIUS, rendererRoom.RoomNumber, NO_VALUE, false, true, &rendererStatic.CachedRoomLights, &lights);
 				}
 			}
-			rendererStatic.LightsToDraw = lights;
-
 			rendererRoom.StaticsToDraw.push_back(&rendererStatic);
 
 			if (renderView.SortedStaticsToDraw.find(rendererStatic.ObjectNumber) == renderView.SortedStaticsToDraw.end())
@@ -613,7 +615,8 @@ namespace TEN::Renderer
 			return;
 
 		// Now collect lights from dynamic list and from rooms
-		std::vector<RendererLightNode> tempLights;
+		static thread_local std::vector<RendererLightNode> tempLights;
+		tempLights.clear();
 		tempLights.reserve(MAX_LIGHTS_DRAW);
 
 		auto& room = _rooms[roomNumber];

@@ -44,14 +44,14 @@ namespace TEN::Renderer::ConstantBuffers
 			return buffer.GetAddressOf();
 		}
 
-		void UpdateData(CBuff& data, ID3D11DeviceContext* ctx)
+		void UpdateData(CBuff& data, ID3D11DeviceContext* ctx, int size = sizeof(CBuff))
 		{
 			auto mappedResource = D3D11_MAPPED_SUBRESOURCE{};
 			auto res = ctx->Map(buffer.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mappedResource);
 			if (SUCCEEDED(res))
 			{
 				void* dataPtr = (mappedResource.pData);
-				memcpy(dataPtr, &data, sizeof(CBuff));
+				memcpy(dataPtr, &data, size);
 				ctx->Unmap(buffer.Get(), 0);
 			}
 			else

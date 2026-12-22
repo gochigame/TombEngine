@@ -28,6 +28,17 @@ jobs:
       - name: Build
         run: msbuild TombEngine.sln /m /p:Configuration=${{ env.CONFIG }} /p:Platform=x64 /v:minimal
 
+      - name: Compile batched static shaders
+        shell: pwsh
+        run: |
+          $fxc = (Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\fxc.exe" | Sort-Object FullName | Select-Object -Last 1).FullName
+          New-Item -ItemType Directory -Force "Build/$env:CONFIG/BatchedShaders" | Out-Null
+          $out = Resolve-Path "Build/$env:CONFIG/BatchedShaders"
+          Set-Location TombEngine/Shaders
+          & $fxc /nologo /T ps_5_0 /E PS /D BATCHED /Zpr /Ges /O3 /Gis /Fo "$out/InstancedStatics.PS.cso" InstancedStatics.hlsl; if ($LASTEXITCODE) { exit 1 }
+          & $fxc /nologo /T vs_5_0 /E VS /D BATCHED /Zpr /Ges /O3 /Gis /Fo "$out/InstancedStatics.VS.cso" InstancedStatics.hlsl; if ($LASTEXITCODE) { exit 1 }
+          & $fxc /nologo /T vs_5_0 /E VSInstancedStatics /D BATCHED /Zpr /Ges /O3 /Gis /Fo "$out/GBuffer.VS.cso" GBuffer.hlsl; if ($LASTEXITCODE) { exit 1 }
+
       - name: Upload runtime
         uses: actions/upload-artifact@v4
         with:
@@ -36,5 +47,6 @@ jobs:
             Build/${{ env.CONFIG }}/Bin/x64
             Build/${{ env.CONFIG }}/Shaders
             Build/${{ env.CONFIG }}/Scripts
+            Build/${{ env.CONFIG }}/BatchedShaders
           if-no-files-found: error
           retention-days: 30

@@ -614,6 +614,18 @@ namespace TEN::Input
 		if (KeyMap[OIS::KC_F9] && dbReloadShaders)
 			g_Renderer.ReloadShaders();
 		dbReloadShaders = !KeyMap[OIS::KC_F9];
+
+		// Toggle static batching.
+		static bool dbStaticBatches = true;
+		if (KeyMap[OIS::KC_F8] && dbStaticBatches)
+			g_Renderer.ToggleStaticBatches();
+		dbStaticBatches = !KeyMap[OIS::KC_F8];
+
+		// Toggle portal culling.
+		static bool dbPortals = true;
+		if (KeyMap[OIS::KC_F7] && dbPortals)
+			g_Renderer.TogglePortals();
+		dbPortals = !KeyMap[OIS::KC_F7];
 	}
 
 	static void UpdateRumble()

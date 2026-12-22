@@ -235,6 +235,36 @@ namespace TEN::Renderer
 		std::vector<Vertex> _staticsVertices;
 		std::vector<int> _staticsIndices;
 
+		// Static batching. Statics whose mesh appears once in the view are drawn together.
+
+		struct StaticBatch
+		{
+			const RendererBucket* Bucket	 = nullptr;
+			std::vector<int>	  Indices	 = {};
+			int					  StartIndex = 0;
+			int					  NumIndices = 0;
+		};
+
+		bool									 _batchStatics		  = true;
+		bool									 _usePortals		  = true;
+		bool									 _staticBatchesReady  = false;
+		std::vector<bool>						 _staticIsBatched	  = {}; // Key = static ID.
+		std::vector<int>						 _materialClasses	  = {}; // Key = material index, value = first material with equal settings.
+		std::vector<StaticBatch>				 _staticBatches		  = {};
+		ComPtr<ID3D11Buffer>					 _staticInstances	  = nullptr;
+		ComPtr<ID3D11ShaderResourceView>		 _staticInstancesView = nullptr;
+		int										 _staticInstancesSize = 0;
+		ComPtr<ID3D11Buffer>					 _staticBatchIndexBuffer	 = nullptr;
+		int										 _staticBatchIndexBufferSize = 0;
+
+		void ClassifyMaterials();
+		bool IsStaticBatched(int objectNumber);
+		void PrepareStaticBatches(RenderView& view);
+		void DrawStaticBatches(RendererPass rendererPass);
+		void UpdateInstancedStatics(int count);
+
+		void CollectRoomsInFrustum(RenderView& renderView, bool onlyRooms);
+
 		// Rooms and collector
 
 		std::vector<RendererRoom> _rooms;
@@ -774,6 +804,8 @@ namespace TEN::Renderer
 		void DrawDebugInfo(RenderView& view);
 		void DrawDebugRenderTargets(RenderView& view);
 		void SwitchDebugPage(bool goBack);
+		void ToggleStaticBatches();
+		void TogglePortals();
 		RendererDebugPage GetCurrentDebugPage();
 
 		void ChangeScreenResolution(int width, int height, bool windowed);

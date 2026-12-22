@@ -17,6 +17,7 @@ namespace TEN::Renderer::Utils
 		RoomAmbientSky,
 		Items,
 		InstancedStatics,
+		BatchedStatics,
 		InstancedSprites,
 		Sky,
 		Solid,
@@ -37,6 +38,7 @@ namespace TEN::Renderer::Utils
 		GBufferRooms,
 		GBufferItems,
 		GBufferInstancedStatics,
+		GBufferBatchedStatics,
 
 		// SMAA
 
