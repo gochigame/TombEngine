@@ -2,6 +2,8 @@ name: Build (Windows x64)
 
 on:
   push:
+    branches: ['**']
+    tags: ['tredit-*']
   workflow_dispatch:
     inputs:
       configuration:
@@ -13,6 +15,8 @@ on:
 jobs:
   build:
     runs-on: windows-2025
+    permissions:
+      contents: write
     env:
       CONFIG: ${{ inputs.configuration || 'Release' }}
     steps:
@@ -28,16 +32,13 @@ jobs:
       - name: Build
         run: msbuild TombEngine.sln /m /p:Configuration=${{ env.CONFIG }} /p:Platform=x64 /v:minimal
 
-      - name: Compile batched static shaders
+      - name: Compile shaders
         shell: pwsh
         run: |
           $fxc = (Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\fxc.exe" | Sort-Object FullName | Select-Object -Last 1).FullName
-          New-Item -ItemType Directory -Force "Build/$env:CONFIG/BatchedShaders" | Out-Null
-          $out = Resolve-Path "Build/$env:CONFIG/BatchedShaders"
-          Set-Location TombEngine/Shaders
-          & $fxc /nologo /T ps_5_0 /E PS /D BATCHED /Zpr /Ges /O3 /Gis /Fo "$out/InstancedStatics.PS.cso" InstancedStatics.hlsl; if ($LASTEXITCODE) { exit 1 }
-          & $fxc /nologo /T vs_5_0 /E VS /D BATCHED /Zpr /Ges /O3 /Gis /Fo "$out/InstancedStatics.VS.cso" InstancedStatics.hlsl; if ($LASTEXITCODE) { exit 1 }
-          & $fxc /nologo /T vs_5_0 /E VSInstancedStatics /D BATCHED /Zpr /Ges /O3 /Gis /Fo "$out/GBuffer.VS.cso" GBuffer.hlsl; if ($LASTEXITCODE) { exit 1 }
+          $version = (Get-Item "Build/$env:CONFIG/Bin/x64/TombEngine.exe").VersionInfo.FileVersion -replace ',\s*', '.'
+          python Tools/Release/CompileShaders.py "$fxc" TombEngine/Shaders TombEngine/Renderer/ShaderManager/ShaderManager.cpp "Build/$env:CONFIG/Shaders/Bin/$version"
+          if ($LASTEXITCODE) { exit 1 }
 
       - name: Upload runtime
         uses: actions/upload-artifact@v4
@@ -47,6 +48,21 @@ jobs:
             Build/${{ env.CONFIG }}/Bin/x64
             Build/${{ env.CONFIG }}/Shaders
             Build/${{ env.CONFIG }}/Scripts
-            Build/${{ env.CONFIG }}/BatchedShaders
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/tredit-')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $zip = "$env:GITHUB_REF_NAME.zip"
+          New-Item -ItemType Directory Release/Bin | Out-Null
+          Copy-Item -Recurse "Build/$env:CONFIG/Bin/x64" Release/Bin/x64
+          Copy-Item -Recurse "Build/$env:CONFIG/Shaders" Release/Shaders
+          Get-ChildItem Release/Bin/x64 -Recurse -Include *.pdb, *.lib, *.exp | Remove-Item
+          Compress-Archive Release/* $zip
+          $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+          gh release create $env:GITHUB_REF_NAME $zip --title $env:GITHUB_REF_NAME --notes "TombEngine x64 runtime files (Bin/x64, Shaders with compiled shaders), built from $env:GITHUB_SHA. SHA-256 of the zip: $hash"
+          if ($LASTEXITCODE) { exit 1 }
