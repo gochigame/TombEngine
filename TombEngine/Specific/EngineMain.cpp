@@ -15,6 +15,7 @@
 #include "Scripting/Include/ScriptInterfaceState.h"
 #include "Scripting/Include/ScriptInterfaceLevel.h"
 #include "Scripting/Internal/LanguageScript.h"
+#include "Scripting/Internal/ScriptSandbox.h"
 #include "Video/Video.h"
 
 using namespace TEN::Renderer;
@@ -259,6 +260,7 @@ int main(int argc, char* argv[])
 	// Process command line arguments.
 	auto levelFile = std::string();
 	auto gameDir = std::string();
+	bool forceSandbox = false;
 
 	for (int i = 1; i < argc; ++i)
 	{
@@ -279,6 +281,10 @@ int main(int argc, char* argv[])
 		else if (ArgEquals(arg.c_str(), "gamedir") && i + 1 < argc)
 		{
 			gameDir = argv[++i];
+		}
+		else if (ArgEquals(arg.c_str(), "sandbox"))
+		{
+			forceSandbox = true;
 		}
 	}
 
@@ -339,6 +345,7 @@ int main(int argc, char* argv[])
 
 	// Initialize savegame and scripting systems.
 	SaveGame::Init(GameDirectory);
+	TEN::Scripting::Sandbox::Initialize(GameDirectory, forceSandbox);
 	ScriptInterfaceState::Init(GameDirectory);
 
 	// Initialize scripting.

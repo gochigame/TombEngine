@@ -312,13 +312,13 @@ namespace TEN::Scripting::Effects
 		auto bMode = table.get_or("blendMode", BlendMode::AlphaBlend);
 		part.blendMode = bMode;
 
-		auto pos = (Vec3)table["pos"];
+		auto pos = table.get<sol::optional<Vec3>>("pos").value_or(Vec3());
 		part.x = pos.x;
 		part.y = pos.y;
 		part.z = pos.z;
 		part.roomNumber = FindRoomNumber(pos.ToVector3i());
 
-		auto vel = ((Vec3)table["vel"]) / (float)FPS;
+		auto vel = table.get<sol::optional<Vec3>>("vel").value_or(Vec3()) / (float)FPS;
 		part.xVel = short(vel.x * 32);
 		part.yVel = short(vel.y * 32);
 		part.zVel = short(vel.z * 32);

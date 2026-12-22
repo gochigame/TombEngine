@@ -667,7 +667,7 @@ void ResetRoomData()
 
 void DoFlipMap(int group)
 {
-	if (group >= MAX_FLIPMAP)
+	if (group < 0 || group >= MAX_FLIPMAP)
 	{
 		TENLog(fmt::format("Maximum flipmap group number is {}.", MAX_FLIPMAP), LogLevel::Warning);
 		return;
@@ -713,6 +713,9 @@ int IsRoomOutside(int x, int y, int z)
 
 	int xTable = x / BLOCK(1);
 	int zTable = z / BLOCK(1);
+
+	if (xTable >= OUTSIDE_SIZE || zTable >= OUTSIDE_SIZE)
+		return NO_VALUE;
 
 	if (OutsideRoomTable[xTable][zTable].empty())
 		return NO_VALUE;

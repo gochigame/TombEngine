@@ -1,4 +1,5 @@
 #pragma once
+#include "Scripting/Internal/TEN/Objects/LevelReference.h"
 
 #include "Game/room.h"
 #include "Scripting/Internal/TEN/Objects/NamedBase.h"
@@ -18,7 +19,7 @@ using namespace TEN::Scripting::Types;
 	private:
 		// Members
 
-		RoomData& _room;
+		LevelReference<RoomData> _room;
 
 	public:
 		using IdentifierType = std::reference_wrapper<RoomData>;

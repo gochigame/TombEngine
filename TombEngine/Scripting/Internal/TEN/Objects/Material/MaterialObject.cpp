@@ -191,23 +191,23 @@ Material::Material(MaterialData& material) : _material(material) { }
 
 int Material::GetPropertyIndex(const std::string& name, bool silent) const
 {
-	auto index = _material.GetPropertyIndex(name);
+	auto index = _material->GetPropertyIndex(name);
 	if (index > NO_VALUE)
 		return index;
 
 	if (!silent)
-		WarnMissingProperty(_material, name);
+		WarnMissingProperty(*_material, name);
 
 	return NO_VALUE;
 }
 
 const MaterialPropertyDefinition* Material::GetPropertyDefinition(int index, bool warn) const
 {
-	auto* definition = _material.GetPropertyDefinition(index);
+	auto* definition = _material->GetPropertyDefinition(index);
 	if (definition == nullptr)
 	{
 		if (warn)
-			WarnInvalidPropertyIndex(_material, index);
+			WarnInvalidPropertyIndex(*_material, index);
 
 		return nullptr;
 	}
@@ -215,7 +215,7 @@ const MaterialPropertyDefinition* Material::GetPropertyDefinition(int index, boo
 	if (!definition->IsPresent())
 	{
 		if (warn)
-			WarnInvalidPropertyIndex(_material, index);
+			WarnInvalidPropertyIndex(*_material, index);
 
 		return nullptr;
 	}
@@ -252,7 +252,7 @@ void Material::Register(sol::table& parent)
 // @treturn string Name string.
 std::string Material::GetName() const
 {
-	return _material.Name;
+	return _material->Name;
 }
 
 /// Get texture material type of this material.
@@ -260,7 +260,7 @@ std::string Material::GetName() const
 // @treturn Objects.TextureMaterialType Texture material type.
 TextureMaterialType Material::GetType() const
 {
-	return _material.Type;
+	return _material->Type;
 }
 
 /// Get a material property value.
@@ -283,10 +283,10 @@ sol::object Material::GetProperty(sol::this_state state, int index) const
 	if (definition == nullptr)
 		return sol::nil;
 
-	auto* property = _material.GetProperty(index);
+	auto* property = _material->GetProperty(index);
 	if (property == nullptr)
 	{
-		WarnInvalidPropertyIndex(_material, index);
+		WarnInvalidPropertyIndex(*_material, index);
 		return sol::nil;
 	}
 
@@ -317,34 +317,34 @@ void Material::SetProperty(int index, const sol::object& value)
 	if (definition == nullptr)
 		return;
 
-	auto* property = _material.GetProperty(index);
+	auto* property = _material->GetProperty(index);
 	if (property == nullptr)
 	{
-		WarnInvalidPropertyIndex(_material, index);
+		WarnInvalidPropertyIndex(*_material, index);
 		return;
 	}
 
 	if (value == sol::nil)
 	{
-		WarnTypeMismatch(_material, *definition);
+		WarnTypeMismatch(*_material, *definition);
 		return;
 	}
 
 	if (value.get_type() == sol::type::userdata && !value.is<Vec2>() && !value.is<Vec3>() && !value.is<ScriptColor>())
 	{
-		WarnTypeMismatch(_material, *definition);
+		WarnTypeMismatch(*_material, *definition);
 		return;
 	}
 
 	auto propertyValue = PropertyValueFromLua(value);
 	if (!propertyValue.has_value())
 	{
-		WarnTypeMismatch(_material, *definition);
+		WarnTypeMismatch(*_material, *definition);
 		return;
 	}
 
 	auto converted = Vector4::Zero;
-	if (TryConvertPropertyValue(_material, *definition, value, *propertyValue, converted))
+	if (TryConvertPropertyValue(*_material, *definition, value, *propertyValue, converted))
 		property->Value = converted;
 }
 
@@ -366,10 +366,10 @@ void Material::ResetProperty(int index)
 	if (GetPropertyDefinition(index) == nullptr)
 		return;
 
-	auto* property = _material.GetProperty(index);
+	auto* property = _material->GetProperty(index);
 	if (property == nullptr)
 	{
-		WarnInvalidPropertyIndex(_material, index);
+		WarnInvalidPropertyIndex(*_material, index);
 		return;
 	}
 
@@ -384,7 +384,7 @@ bool Material::IsPropertyPresent(const std::string& name) const
 {
 	if (name.empty())
 	{
-		WarnMissingProperty(_material, name);
+		WarnMissingProperty(*_material, name);
 		return false;
 	}
 

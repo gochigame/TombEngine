@@ -55,7 +55,7 @@ using namespace TEN::Scripting::Types;
 	// @treturn int Room number.
 	int Room::GetRoomNumber() const
 	{
-		return _room.originalRoom;
+		return _room->originalRoom;
 	}
 
 	/// Get the room's unique string identifier.
@@ -63,7 +63,7 @@ using namespace TEN::Scripting::Types;
 	// @treturn string Room name.
 	std::string Room::GetName() const
 	{
-		return _room.Name;
+		return _room->Name;
 	}
 
 	/// Get the room's ambient light color.
@@ -71,7 +71,7 @@ using namespace TEN::Scripting::Types;
 	// @treturn Color Ambient light color.
 	ScriptColor Room::GetColor() const
 	{
-		return ScriptColor(_room.ambient);
+		return ScriptColor(_room->ambient);
 	}
 
 	/// Get the room's reverb type.
@@ -79,7 +79,7 @@ using namespace TEN::Scripting::Types;
 	// @treturn Objects.RoomReverb Reverb type.
 	ReverbType Room::GetReverbType() const
 	{
-		return _room.reverbType;
+		return _room->reverbType;
 	}
 
 	/// Set the room's unique string identifier.
@@ -91,10 +91,10 @@ using namespace TEN::Scripting::Types;
 			return;
 
 		// Remove previous name if it already exists.
-		if (_callbackSetName(name, _room))
+		if (_callbackSetName(name, *_room))
 		{
-			_callbackRemoveName(_room.Name);
-			_room.Name = name;
+			_callbackRemoveName(_room->Name);
+			_room->Name = name;
 		}
 		else
 		{
@@ -108,7 +108,7 @@ using namespace TEN::Scripting::Types;
 	// @tparam Objects.RoomReverb reverb Reverb type.
 	void Room::SetReverbType(ReverbType reverb)
 	{
-		_room.reverbType = reverb;
+		_room->reverbType = reverb;
 	}
 
 	/// Set the room's specified flag.
@@ -119,11 +119,11 @@ using namespace TEN::Scripting::Types;
 	{
 		if (value)
 		{
-			_room.flags |= flag;
+			_room->flags |= flag;
 		}
 		else
 		{
-			_room.flags &= ~flag;
+			_room->flags &= ~flag;
 		}
 	}
 
@@ -132,11 +132,11 @@ using namespace TEN::Scripting::Types;
 	// @tparam Objects.RoomFlagID flagID Room flag ID.
 	bool Room::IsTagPresent(const std::string& tag) const
 	{
-		if (_room.Tags.empty())
+		if (_room->Tags.empty())
 			return false;
 
 		return std::any_of(
-			_room.Tags.begin(), _room.Tags.end(),
+			_room->Tags.begin(), _room->Tags.end(),
 			[&tag](const std::string& value)
 			{
 				return (value == tag);
@@ -149,7 +149,7 @@ using namespace TEN::Scripting::Types;
 	// @treturn bool Boolean of the tag's presence.
 	bool Room::GetActive() const
 	{
-		return _room.Active();
+		return _room->Active();
 	}
 
 	/// Check if the room is active.
@@ -157,6 +157,6 @@ using namespace TEN::Scripting::Types;
 	// @treturn bool Boolean of the room's active status.
 	bool Room::GetFlag(RoomEnvFlags flag) const
 	{
-		return ((_room.flags & flag) == flag);
+		return ((_room->flags & flag) == flag);
 	}
 //}

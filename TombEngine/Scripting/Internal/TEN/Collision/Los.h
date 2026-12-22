@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Game/collision/Los.h"
+#include "Scripting/Internal/TEN/Objects/LevelReference.h"
 #include "Scripting/Internal/TEN/Collision/IntersectionTypes.h"
 #include "Scripting/Internal/TEN/Objects/Moveable/MoveableObject.h"
 #include "Scripting/Internal/TEN/Objects/Room/RoomObject.h"
@@ -22,7 +23,7 @@ namespace TEN::Scripting::Collision
 	private:
 		// Fields
 
-		LosCollisionData _los       = {};
+		LevelValue<LosCollisionData> _los       = {};
 		Vector3          _origin    = Vector3::Zero;
 		Vector3          _direction = Vector3::Zero;
 		float            _distance  = 0.0f;

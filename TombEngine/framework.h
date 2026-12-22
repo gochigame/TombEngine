@@ -4,12 +4,23 @@
 // PLATFORM DEFINES
 // ================
 
-#include <cstdint>
-
 #if defined(_WIN64) || defined(__x86_64__) || defined(__aarch64__) || defined(__ppc64__)
 	#define PLATFORM_64BIT 1
 #else
 	#define PLATFORM_64BIT 0
+#endif
+
+// ================
+// CONTAINER CHECKS
+// ================
+
+// Let MSVC standard library check container indices. Handler only stops the game if script sandbox is enabled, otherwise
+// invalid access is ignored as before. Debug builds always check them.
+#if defined(_MSC_VER) && !defined(_DEBUG)
+	namespace TEN::Scripting::Sandbox { void OnContainerViolation(const char* message); }
+
+	#define _MSVC_STL_HARDENING 1
+	#define _MSVC_STL_DOOM_FUNCTION(message) ::TEN::Scripting::Sandbox::OnContainerViolation(message)
 #endif
 
 // =========
@@ -71,6 +82,7 @@ using namespace DirectX::SimpleMath;
 
 // sol
 #include <sol.hpp>
+#include "Scripting/Internal/ScriptContainers.h"
 
 // srtparser.h
 #include <srtparser.h>

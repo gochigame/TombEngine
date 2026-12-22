@@ -14,13 +14,22 @@
 
 namespace TEN::Scripting::Sound
 {
+	static SoundTrackType GetTrackType(const TypeOrNil<SoundTrackType>& mode)
+	{
+		auto type = ValueOr<SoundTrackType>(mode, SoundTrackType::OneShot);
+		if (ScriptAssertF((int)type >= 0 && type < SoundTrackType::Count, "Sound track type {} does not exist.", (int)type))
+			return type;
+
+		return SoundTrackType::OneShot;
+	}
+
 	/// Play an audio track. Should be placed in the `Audio` folder. Supported formats are wav, mp3 and ogg.
 	// @function PlayAudioTrack
 	// @tparam string filename Filename of a track (without file extension) to play.
 	// @tparam Sound.SoundTrackType type Type of the audio track to play.
 	static void PlayAudioTrack(const std::string& trackName, TypeOrNil<SoundTrackType> mode)
 	{
-		auto playMode = ValueOr<SoundTrackType>(mode, SoundTrackType::OneShot);
+		auto playMode = GetTrackType(mode);
 		PlaySoundTrack(trackName, playMode);
 	}
 
@@ -46,7 +55,7 @@ namespace TEN::Scripting::Sound
 	// @tparam Sound.SoundTrackType type Type of the audio track.
 	static void StopAudioTrack(TypeOrNil<SoundTrackType> mode)
 	{
-		auto playMode = ValueOr<SoundTrackType>(mode, SoundTrackType::OneShot);
+		auto playMode = GetTrackType(mode);
 		StopSoundTrack(playMode, SOUND_XFADETIME_ONESHOT);
 	}
 
@@ -56,7 +65,7 @@ namespace TEN::Scripting::Sound
 	// @treturn float Current loudness of a specified audio track.
 	static float GetAudioTrackLoudness(TypeOrNil<SoundTrackType> mode)
 	{
-		auto playMode = ValueOr<SoundTrackType>(mode, SoundTrackType::OneShot);
+		auto playMode = GetTrackType(mode);
 		return GetSoundTrackLoudness(playMode);
 	}
 

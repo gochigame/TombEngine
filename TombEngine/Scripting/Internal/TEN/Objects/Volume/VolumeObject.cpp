@@ -53,7 +53,7 @@ void Volume::Register(sol::table& parent)
 // @treturn string Name.
 std::string Volume::GetName() const
 {
-	return _volume.Name;
+	return _volume->Name;
 }
 
 /// Get the position of this volume.
@@ -61,7 +61,7 @@ std::string Volume::GetName() const
 // @treturn Vec3 Position.
 Vec3 Volume::GetPos() const
 {
-	return Vec3(_volume.Box.Center.x, _volume.Box.Center.y, _volume.Box.Center.z);
+	return Vec3(_volume->Box.Center.x, _volume->Box.Center.y, _volume->Box.Center.z);
 }
 
 /// Get the rotation of this volume.
@@ -69,7 +69,7 @@ Vec3 Volume::GetPos() const
 // @treturn Rotation Rotation.
 Rotation Volume::GetRot() const
 {
-	auto eulers = EulerAngles(_volume.Box.Orientation);
+	auto eulers = EulerAngles(_volume->Box.Orientation);
 	return Rotation(TO_DEGREES(eulers.x), TO_DEGREES(eulers.y), TO_DEGREES(eulers.z));
 }
 
@@ -78,7 +78,7 @@ Rotation Volume::GetRot() const
 // @treturn Vec3 Scale.
 Vec3 Volume::GetScale() const
 {
-	return Vec3((Vector3)_volume.Box.Extents);
+	return Vec3((Vector3)_volume->Box.Extents);
 }
 
 /// Set the unique string identifier of this volume.
@@ -90,10 +90,10 @@ void Volume::SetName(const std::string& name)
 		return;
 
 	// Remove previous name if it exists.
-	if (_callbackSetName(name, _volume))
+	if (_callbackSetName(name, *_volume))
 	{
-		_callbackRemoveName(_volume.Name);
-		_volume.Name = name;
+		_callbackRemoveName(_volume->Name);
+		_volume->Name = name;
 	}
 	else
 	{
@@ -107,8 +107,8 @@ void Volume::SetName(const std::string& name)
 // @tparam Vec3 pos New position.
 void Volume::SetPos(const Vec3& pos)
 {
-	_volume.Box.Center =
-	_volume.Sphere.Center = pos.ToVector3();
+	_volume->Box.Center =
+	_volume->Sphere.Center = pos.ToVector3();
 }
 
 /// Set the rotation of this volume.
@@ -117,7 +117,7 @@ void Volume::SetPos(const Vec3& pos)
 void Volume::SetRot(const Rotation& rot)
 {
 	auto eulers = EulerAngles(ANGLE(rot.x), ANGLE(rot.y), ANGLE(rot.z));
-	_volume.Box.Orientation = eulers.ToQuaternion();
+	_volume->Box.Orientation = eulers.ToQuaternion();
 }
 
 /// Set the scale of the volume.
@@ -125,8 +125,8 @@ void Volume::SetRot(const Rotation& rot)
 // @tparam Vec3 scale New scale.
 void Volume::SetScale(const Vec3& scale)
 {
-	_volume.Box.Extents = scale.ToVector3();
-	_volume.Sphere.Radius = _volume.Box.Extents.x;
+	_volume->Box.Extents = scale.ToVector3();
+	_volume->Sphere.Radius = _volume->Box.Extents.x;
 }
 
 /// Determine if this volume is active.
@@ -134,7 +134,7 @@ void Volume::SetScale(const Vec3& scale)
 // @treturn bool Boolean representing active status.
 bool Volume::GetActive() const
 {
-	return _volume.Enabled;
+	return _volume->Enabled;
 }
 
 /// Determine if a moveable is inside this volume.
@@ -143,7 +143,7 @@ bool Volume::GetActive() const
 // @treturn bool Boolean representing containment status.
 bool Volume::IsMoveableInside(const Moveable& mov)
 {
-	for (const auto& entry : _volume.StateQueue)
+	for (const auto& entry : _volume->StateQueue)
 	{
 		if (std::holds_alternative<int>(entry.Activator))
 		{
@@ -162,7 +162,7 @@ bool Volume::IsMoveableInside(const Moveable& mov)
 // @function Volume:Enable
 void Volume::Enable()
 {
-	_volume.Enabled = true;
+	_volume->Enabled = true;
 }
 
 /// Disable this volume.
@@ -170,12 +170,12 @@ void Volume::Enable()
 void Volume::Disable()
 {
 	ClearActivators();
-	_volume.Enabled = false;
+	_volume->Enabled = false;
 }
 
 /// Clear the activators for this volume, allowing it to trigger again.
 // @function Volume:ClearActivators
 void Volume::ClearActivators()
 {
-	_volume.StateQueue.clear();
+	_volume->StateQueue.clear();
 }

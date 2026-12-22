@@ -2,6 +2,7 @@
 #include "Scripting/Include/ScriptInterfaceState.h"
 
 #include "Scripting/Internal/ReservedScriptNames.h"
+#include "Scripting/Internal/ScriptSandbox.h"
 #include "Scripting/Internal/TEN/Collision/CollisionHandler.h"
 #include "Scripting/Internal/TEN/Effects/EffectsFunctions.h"
 #include "Scripting/Internal/TEN/Flow/FlowHandler.h"
@@ -67,7 +68,13 @@ void lua_deadlock_handler(lua_State* luaStatePtr, lua_Debug* debug)
 
 ScriptInterfaceGame* ScriptInterfaceState::CreateGame()
 {
-	return new LogicHandler(&SolState, RootTable);
+	auto* game = new LogicHandler(&SolState, RootTable);
+
+	// All engine types are registered at this point.
+	if (TEN::Scripting::Sandbox::IsEnabled())
+		TEN::Scripting::Sandbox::LockEngineTypes(SolState);
+
+	return game;
 }
 
 ScriptInterfaceFlowHandler* ScriptInterfaceState::CreateFlow()
@@ -87,11 +94,19 @@ ScriptInterfaceStringsHandler* ScriptInterfaceState::CreateStringsHandler()
 
 void ScriptInterfaceState::Init(const std::string& assetsDir)
 {
-	SolState.open_libraries(
-		sol::lib::base, sol::lib::math, sol::lib::package, sol::lib::coroutine,
-		sol::lib::table, sol::lib::string, sol::lib::debug);
+	if (TEN::Scripting::Sandbox::IsEnabled())
+	{
+		TEN::Scripting::Sandbox::OpenLibraries(SolState);
+	}
+	else
+	{
+		SolState.open_libraries(
+			sol::lib::base, sol::lib::math, sol::lib::package, sol::lib::coroutine,
+			sol::lib::table, sol::lib::string, sol::lib::debug);
 
-	SolState.script("package.path=\"" + assetsDir + "Scripts/?.lua\"");
+		SolState.script("package.path=\"" + assetsDir + "Scripts/?.lua\"");
+	}
+
 	SolState.set_exception_handler(lua_exception_handler);
 	lua_sethook(SolState, lua_deadlock_handler, LUA_MASKCOUNT, DEADLOCK_HOOK_INSTRUCTION_COUNT);
 

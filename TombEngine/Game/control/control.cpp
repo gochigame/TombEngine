@@ -60,6 +60,7 @@
 #include "Scripting/Include/Objects/ScriptInterfaceObjectsHandler.h"
 #include "Scripting/Include/ScriptInterfaceGame.h"
 #include "Scripting/Include/Strings/ScriptInterfaceStringsHandler.h"
+#include "Scripting/Internal/ScriptSandbox.h"
 #include "Scripting/Internal/TEN/Flow/Level/FlowLevel.h"
 #include "Scripting/Internal/TEN/Properties/PropertyHandler.h"
 #include "Scripting/Internal/TEN/Properties/PropertyUtils.h"
@@ -609,7 +610,7 @@ void InitializeScripting(int levelIndex, bool loadGame)
 	if (!level.ScriptFileName.empty())
 	{
 		auto levelScriptName = gameDir + level.ScriptFileName;
-		if (std::filesystem::is_regular_file(levelScriptName))
+		if (TEN::Scripting::Sandbox::IsPathAllowed(levelScriptName) && std::filesystem::is_regular_file(levelScriptName))
 		{
 			TENLog("Loading level script...", LogLevel::Info);
 			g_GameScript->ExecuteScriptFile(levelScriptName);

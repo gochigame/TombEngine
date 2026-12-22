@@ -1,4 +1,5 @@
 #pragma once
+#include "Scripting/Internal/TEN/Objects/LevelReference.h"
 
 #include "Scripting/Internal/TEN/Objects/NamedBase.h"
 #include "Scripting/Internal/TEN/Objects/Room/RoomObject.h"
@@ -36,5 +37,5 @@ public:
 	void Play(sol::optional<Moveable&> targetObj);
 
 private:
-	LevelCameraInfo & m_camera;
+	LevelReference<LevelCameraInfo> m_camera;
 };

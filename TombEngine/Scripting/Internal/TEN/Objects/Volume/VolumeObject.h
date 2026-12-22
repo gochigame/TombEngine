@@ -1,4 +1,5 @@
 #pragma once
+#include "Scripting/Internal/TEN/Objects/LevelReference.h"
 
 #include "Game/control/volume.h"
 #include "Scripting/Internal/TEN/Objects/Moveable/MoveableObject.h"
@@ -13,7 +14,7 @@ using namespace TEN::Scripting;
 class Volume : public NamedBase<Volume, TriggerVolume&>
 {
 private:
-	TriggerVolume& _volume;
+	LevelReference<TriggerVolume> _volume;
 
 public:
 	using IdentifierType = std::reference_wrapper<TriggerVolume>;

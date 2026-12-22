@@ -79,7 +79,7 @@ namespace TEN::Scripting
 	// @treturn string Name string.
 	std::string Static::GetName() const
 	{
-		return _static.Name;
+		return _static->Name;
 	}
 
 	/// Get this static's slot ID.
@@ -87,7 +87,7 @@ namespace TEN::Scripting
 	// @treturn int Slot ID.
 	int Static::GetSlot() const
 	{
-		return _static.Slot;
+		return _static->Slot;
 	}
 
 	/// Get this static's world position.
@@ -95,7 +95,7 @@ namespace TEN::Scripting
 	// @treturn Vec3 World position.
 	Vec3 Static::GetPosition() const
 	{
-		return Vec3(_static.Pose.Position);
+		return Vec3(_static->Pose.Position);
 	}
 
 	/// Get this static's world rotation.
@@ -103,7 +103,7 @@ namespace TEN::Scripting
 	// @treturn Rotation World rotation.
 	Rotation Static::GetRotation() const
 	{
-		return Rotation(_static.Pose.Orientation);
+		return Rotation(_static->Pose.Orientation);
 	}
 
 	/// Get this static's world scale.
@@ -111,7 +111,7 @@ namespace TEN::Scripting
 	// @treturn Vec3 World scale.
 	Vec3 Static::GetScale() const
 	{
-		return Vec3(_static.Pose.Scale);
+		return Vec3(_static->Pose.Scale);
 	}
 
 	/// Get this static's color.
@@ -119,7 +119,7 @@ namespace TEN::Scripting
 	// @treturn Color Color.
 	ScriptColor Static::GetColor() const
 	{
-		return ScriptColor(_static.Color);
+		return ScriptColor(_static->Color);
 	}
 
 	/// Get this static's hit points. Used only with shatterable statics.
@@ -127,7 +127,7 @@ namespace TEN::Scripting
 	// @treturn int Hit points.
 	int Static::GetHP() const
 	{
-		return _static.HitPoints;
+		return _static->HitPoints;
 	}
 
 	/// Get this static's visibility status.
@@ -135,7 +135,7 @@ namespace TEN::Scripting
 	// @treturn bool Status. true means visible, false otherwise.
 	bool Static::GetActiveStatus() const
 	{
-		return ((_static.Flags & StaticMeshFlags::SM_VISIBLE) != 0);
+		return ((_static->Flags & StaticMeshFlags::SM_VISIBLE) != 0);
 	}
 
 	/// Get this static's collision status.
@@ -143,7 +143,7 @@ namespace TEN::Scripting
 	// @treturn bool Collision status. true if can be collided with, false otherwise.
 	bool Static::GetCollidable() const
 	{
-		return ((_static.Flags & StaticMeshFlags::SM_COLLISION) != 0);
+		return ((_static->Flags & StaticMeshFlags::SM_COLLISION) != 0);
 	}
 
 	/// Get this static's solid collision status.
@@ -151,7 +151,7 @@ namespace TEN::Scripting
 	// @treturn bool Solid Status. true if solid, false if soft.
 	bool Static::GetSolidStatus() const
 	{
-		return ((_static.Flags & StaticMeshFlags::SM_SOLID) != 0);
+		return ((_static->Flags & StaticMeshFlags::SM_SOLID) != 0);
 	}
 
 	/// Set this static's unique identifier string.
@@ -162,10 +162,10 @@ namespace TEN::Scripting
 		if (!ScriptAssert(!name.empty(), "Name cannot be blank. Not setting name."))
 			return;
 
-		if (_callbackSetName(name, _static))
+		if (_callbackSetName(name, *_static))
 		{
-			_callbackRemoveName(_static.Name);
-			_static.Name = name;
+			_callbackRemoveName(_static->Name);
+			_static->Name = name;
 		}
 		else
 		{
@@ -179,8 +179,8 @@ namespace TEN::Scripting
 	// @tparam int slotID New slot ID.
 	void Static::SetSlot(int slotID)
 	{
-		_static.Slot = slotID;
-		_static.Dirty = true;
+		_static->Slot = slotID;
+		_static->Dirty = true;
 	}
 
 	/// Set this static's world position.
@@ -188,8 +188,8 @@ namespace TEN::Scripting
 	// @tparam Vec3 pos New world position.
 	void Static::SetPosition(const Vec3& pos)
 	{
-		_static.Pose.Position = pos.ToVector3i();
-		_static.Dirty = true;
+		_static->Pose.Position = pos.ToVector3i();
+		_static->Dirty = true;
 	}
 
 	/// Set this static's rotation.
@@ -197,8 +197,8 @@ namespace TEN::Scripting
 	// @tparam Rotation rot New rotation.
 	void Static::SetRotation(const Rotation& rot)
 	{
-		_static.Pose.Orientation = rot.ToEulerAngles();
-		_static.Dirty = true;
+		_static->Pose.Orientation = rot.ToEulerAngles();
+		_static->Dirty = true;
 	}
 
 	/// Set this static's world scale.
@@ -206,14 +206,14 @@ namespace TEN::Scripting
 	// @tparam Vec3 scale New world scale.
 	void Static::SetScale(const Vec3& scale)
 	{
-		_static.Pose.Scale = scale.ToVector3();
-		_static.Dirty = true;
+		_static->Pose.Scale = scale.ToVector3();
+		_static->Dirty = true;
 	}
 
 	void Static::SetScale(float scale)
 	{
-		_static.Pose.Scale = Vector3(scale);
-		_static.Dirty = true;
+		_static->Pose.Scale = Vector3(scale);
+		_static->Dirty = true;
 	}
 
 	/// Set this static's color.
@@ -221,8 +221,8 @@ namespace TEN::Scripting
 	// @tparam Color color New color.
 	void Static::SetColor(ScriptColor const& col)
 	{
-		_static.Color = col;
-		_static.Dirty = true;
+		_static->Color = col;
+		_static->Dirty = true;
 	}
 
 	/// Set this static's hit points. Used only with shatterable statics.
@@ -230,7 +230,7 @@ namespace TEN::Scripting
 	// @tparam int hitPoints New hit points.
 	void Static::SetHP(int hitPoints)
 	{
-		_static.HitPoints = hitPoints;
+		_static->HitPoints = hitPoints;
 	}
 
 	/// Set this static's solid collision status.
@@ -240,11 +240,11 @@ namespace TEN::Scripting
 	{
 		if (status)
 		{
-			_static.Flags |= StaticMeshFlags::SM_SOLID;
+			_static->Flags |= StaticMeshFlags::SM_SOLID;
 		}
 		else
 		{
-			_static.Flags &= ~StaticMeshFlags::SM_SOLID;
+			_static->Flags &= ~StaticMeshFlags::SM_SOLID;
 		}
 	}
 
@@ -255,11 +255,11 @@ namespace TEN::Scripting
 	{
 		if (collidable)
 		{
-			_static.Flags |= StaticMeshFlags::SM_COLLISION;
+			_static->Flags |= StaticMeshFlags::SM_COLLISION;
 		}
 		else
 		{
-			_static.Flags &= ~StaticMeshFlags::SM_COLLISION;
+			_static->Flags &= ~StaticMeshFlags::SM_COLLISION;
 		}
 	}
 
@@ -273,7 +273,7 @@ namespace TEN::Scripting
 		if (!ValidatePropertyName(name))
 			return sol::nil;
 
-		auto* val = PropertyHandler::GetRaw(_static, name);
+		auto* val = PropertyHandler::GetRaw(*_static, name);
 
 		if (val == nullptr)
 			return sol::nil;
@@ -294,13 +294,13 @@ namespace TEN::Scripting
 
 		if (value == sol::nil)
 		{
-			_static.Properties.Remove(name);
+			_static->Properties.Remove(name);
 		}
 		else
 		{
 			auto propValue = PropertyValueFromLua(value);
 			if (propValue.has_value())
-				_static.Properties.Set(name, *propValue);
+				_static->Properties.Set(name, *propValue);
 		}
 	}
 
@@ -313,27 +313,27 @@ namespace TEN::Scripting
 		if (!ValidatePropertyName(name))
 			return false;
 
-		return _static.Properties.Has(name);
+		return _static->Properties.Has(name);
 	}
 
 	/// Enable this static. Used when previously shattered disabled manually.
 	// @function Static:Enable
 	void Static::Enable()
 	{
-		_static.Flags |= StaticMeshFlags::SM_VISIBLE;
+		_static->Flags |= StaticMeshFlags::SM_VISIBLE;
 	}
 
 	/// Disable this static.
 	// @function Static:Disable
 	void Static::Disable()
 	{
-		_static.Flags &= ~StaticMeshFlags::SM_VISIBLE;
+		_static->Flags &= ~StaticMeshFlags::SM_VISIBLE;
 	}
 
 	/// Shatter this static.
 	// @function Static:Shatter
 	void Static::Shatter()
 	{
-		ShatterObject(nullptr, &_static, -128, _static.RoomNumber, 0);
+		ShatterObject(nullptr, &*_static, -128, _static->RoomNumber, 0);
 	}
 }

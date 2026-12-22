@@ -116,6 +116,51 @@ namespace TEN::Utils
 		return string.rfind(pref, 0) == 0;
 	}
 
+	// Safe replacement of sprintf() for format strings defined by scripts. Any conversion, such as "%s" or "%02d", is replaced
+	// by the next value and padded to given width.
+	std::string FormatText(const std::string& format, const std::vector<std::string>& values)
+	{
+		constexpr auto WIDTH_MAX = 32;
+
+		auto result = std::string();
+		int valueIndex = 0;
+
+		for (int i = 0; i < format.size(); i++)
+		{
+			if (format[i] != '%')
+			{
+				result += format[i];
+				continue;
+			}
+
+			int end = i + 1;
+			int width = 0;
+			while (end < format.size() && std::isdigit((unsigned char)format[end]))
+			{
+				width = std::min((width * 10) + (format[end] - '0'), WIDTH_MAX);
+				end++;
+			}
+
+			if (end < format.size() && format[end] != '%' && valueIndex < values.size())
+			{
+				const auto& value = values[valueIndex];
+				if (value.size() < width)
+					result.append(width - value.size(), (format[i + 1] == '0') ? '0' : ' ');
+
+				result += value;
+				valueIndex++;
+			}
+			else if (end < format.size() && format[end] == '%')
+			{
+				result += '%';
+			}
+
+			i = end;
+		}
+
+		return result;
+	}
+
 	int ToInt(const std::string& string, int fallback)
 	{
 		try

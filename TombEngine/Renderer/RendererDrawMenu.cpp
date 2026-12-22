@@ -716,8 +716,10 @@ namespace TEN::Renderer
 				AddString(MenuLoadNameLeftSide, y, (char*)save.LevelName.c_str(), plainColor, SF(selection == n));
 
 				// Timestamp
-				sprintf(stringBuffer, g_GameFlow->GetString(STRING_SAVEGAME_TIMESTAMP), save.Hours, save.Minutes, save.Seconds);
-				AddString(MenuLoadTimestampRightSide, y, stringBuffer, plainColor, SF(selection == n));
+				auto timestamp = TEN::Utils::FormatText(
+					g_GameFlow->GetString(STRING_SAVEGAME_TIMESTAMP),
+					{ std::to_string(save.Hours), std::to_string(save.Minutes), std::to_string(save.Seconds) });
+				AddString(MenuLoadTimestampRightSide, y, timestamp.c_str(), plainColor, SF(selection == n));
 			}
 
 			GetNextLinePosition(&y);

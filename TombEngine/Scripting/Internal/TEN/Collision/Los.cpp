@@ -106,13 +106,13 @@ namespace TEN::Scripting::Collision
 		if (_penetrate)
 			return false;
 
-		if (_los.Room.IsIntersected && _los.Room.Distance < dist)
+		if (_los->Room.IsIntersected && _los->Room.Distance < dist)
 			return true;
 
-		if (!_los.Items.empty() && _los.Items.front().Distance < dist)
+		if (!_los->Items.empty() && _los->Items.front().Distance < dist)
 			return true;
 
-		if (!_los.Statics.empty() && _los.Statics.front().Distance < dist)
+		if (!_los->Statics.empty() && _los->Statics.front().Distance < dist)
 			return true;
 
 		return false;
@@ -123,10 +123,10 @@ namespace TEN::Scripting::Collision
 	// @treturn Objects.Room Room object. _nil: no room was hit._
 	sol::optional<std::unique_ptr<Room>> Ray::GetRoom()
 	{
-		if (!_los.Room.IsIntersected || IsOccluded(_los.Room.Distance))
+		if (!_los->Room.IsIntersected || IsOccluded(_los->Room.Distance))
 			return sol::nullopt;
 
-		int roomNumber = _los.Room.RoomNumber;
+		int roomNumber = _los->Room.RoomNumber;
 		return std::make_unique<Room>(g_Level.Rooms[roomNumber]);
 	}
 
@@ -135,10 +135,10 @@ namespace TEN::Scripting::Collision
 	// @treturn Vec3 Hit position. _nil: no room was hit._
 	sol::optional<Vec3> Ray::GetRoomPosition()
 	{
-		if (!_los.Room.IsIntersected || IsOccluded(_los.Room.Distance))
+		if (!_los->Room.IsIntersected || IsOccluded(_los->Room.Distance))
 			return sol::nullopt;
 
-		return _los.Room.Position;
+		return _los->Room.Position;
 	}
 
 	/// Get the distance from the ray origin point to the room hit position.
@@ -146,10 +146,10 @@ namespace TEN::Scripting::Collision
 	// @treturn float Hit distance. _nil: no room was hit._
 	sol::optional<float> Ray::GetRoomDistance()
 	{
-		if (!_los.Room.IsIntersected || IsOccluded(_los.Room.Distance))
+		if (!_los->Room.IsIntersected || IsOccluded(_los->Room.Distance))
 			return sol::nullopt;
 
-		return _los.Room.Distance;
+		return _los->Room.Distance;
 	}
 
 	/// Get the surface normal of the room geometry where the ray hit.
@@ -157,10 +157,10 @@ namespace TEN::Scripting::Collision
 	// @treturn Vec3 Surface normal. _nil: no room was hit, or no valid room geometry was hit._
 	sol::optional<Vec3> Ray::GetRoomNormal()
 	{
-		if (!_los.Room.IsIntersected || IsOccluded(_los.Room.Distance) || !_los.Room.Triangle.has_value())
+		if (!_los->Room.IsIntersected || IsOccluded(_los->Room.Distance) || !_los->Room.Triangle.has_value())
 			return sol::nullopt;
 
-		return _los.Room.Triangle.value().Normal;
+		return _los->Room.Triangle.value().Normal;
 	}
 
 	/// Get the first moveable hit by the ray.
@@ -169,10 +169,10 @@ namespace TEN::Scripting::Collision
 	// @treturn Objects.Moveable Moveable object. _nil: no moveable was hit._
 	sol::optional<std::unique_ptr<Moveable>> Ray::GetMoveable()
 	{
-		if (_los.Items.empty() || IsOccluded(_los.Items.front().Distance))
+		if (_los->Items.empty() || IsOccluded(_los->Items.front().Distance))
 			return sol::nullopt;
 
-		auto mov = _los.Items.front().Item;
+		auto mov = _los->Items.front().Item;
 		return std::make_unique<Moveable>(mov->Index);
 	}
 
@@ -182,13 +182,13 @@ namespace TEN::Scripting::Collision
 	// @treturn table Table of moveables hit by the ray. _nil: no moveables were hit._
 	sol::optional<std::vector<std::unique_ptr<Moveable>>> Ray::GetMoveables()
 	{
-		if (_los.Items.empty() || IsOccluded(_los.Items.front().Distance))
+		if (_los->Items.empty() || IsOccluded(_los->Items.front().Distance))
 			return sol::nullopt;
 
 		std::vector<std::unique_ptr<Moveable>> moveables;
-		moveables.reserve(_los.Items.size());
+		moveables.reserve(_los->Items.size());
 
-		for (const auto& item : _los.Items)
+		for (const auto& item : _los->Items)
 		{
 			moveables.push_back(std::make_unique<Moveable>(item.Item->Index));
 		}
@@ -202,10 +202,10 @@ namespace TEN::Scripting::Collision
 	// @treturn Vec3 Hit position. _nil: no moveable was hit._
 	sol::optional<Vec3> Ray::GetMoveablePosition()
 	{
-		if (_los.Items.empty() || IsOccluded(_los.Items.front().Distance))
+		if (_los->Items.empty() || IsOccluded(_los->Items.front().Distance))
 			return sol::nullopt;
 
-		return _los.Items.front().Position;
+		return _los->Items.front().Position;
 	}
 	
 	/// Get the distance from the ray origin to the first moveable hit position.
@@ -214,10 +214,10 @@ namespace TEN::Scripting::Collision
 	// @treturn float Hit distance. _nil: no moveable was hit._
 	sol::optional<float> Ray::GetMoveableDistance()
 	{
-		if (_los.Items.empty() || IsOccluded(_los.Items.front().Distance))
+		if (_los->Items.empty() || IsOccluded(_los->Items.front().Distance))
 			return sol::nullopt;
 
-		return _los.Items.front().Distance;
+		return _los->Items.front().Distance;
 	}
 
 	/// Get the first static mesh hit by the ray.
@@ -226,10 +226,10 @@ namespace TEN::Scripting::Collision
 	// @treturn Objects.Static Static mesh object. _nil: no static mesh was hit._
 	sol::optional<std::unique_ptr<Static>> Ray::GetStatic()
 	{	
-		if (_los.Statics.empty() || IsOccluded(_los.Statics.front().Distance))
+		if (_los->Statics.empty() || IsOccluded(_los->Statics.front().Distance))
 			return sol::nullopt;
 
-		auto* staticObj = _los.Statics.front().Static;
+		auto* staticObj = _los->Statics.front().Static;
 		if (staticObj == nullptr)
 			return sol::nullopt;
 
@@ -242,13 +242,13 @@ namespace TEN::Scripting::Collision
 	// @treturn table Table of statics hit by the ray. _nil: no statics were hit._
 	sol::optional<std::vector<std::unique_ptr<Static>>> Ray::GetStatics()
 	{
-		if (_los.Statics.empty() || IsOccluded(_los.Statics.front().Distance))
+		if (_los->Statics.empty() || IsOccluded(_los->Statics.front().Distance))
 			return sol::nullopt;
 
 		std::vector<std::unique_ptr<Static>> statics;
-		statics.reserve(_los.Statics.size());
+		statics.reserve(_los->Statics.size());
 
-		for (const auto& item : _los.Statics)
+		for (const auto& item : _los->Statics)
 		{
 			auto* staticObj = item.Static;
 			statics.push_back(std::make_unique<Static>(*staticObj));
@@ -263,10 +263,10 @@ namespace TEN::Scripting::Collision
 	// @treturn Vec3 Hit position. _nil: no static mesh was hit._
 	sol::optional<Vec3> Ray::GetStaticPosition()
 	{
-		if (_los.Statics.empty() || IsOccluded(_los.Statics.front().Distance))
+		if (_los->Statics.empty() || IsOccluded(_los->Statics.front().Distance))
 			return sol::nullopt;
 
-		return _los.Statics.front().Position;
+		return _los->Statics.front().Position;
 	}
 
 	/// Get the distance from the ray origin to the first static mesh hit position.
@@ -275,10 +275,10 @@ namespace TEN::Scripting::Collision
 	// @treturn float Hit distance. _nil: no static mesh was hit._
 	sol::optional<float> Ray::GetStaticDistance()
 	{
-		if (_los.Statics.empty() || IsOccluded(_los.Statics.front().Distance))
+		if (_los->Statics.empty() || IsOccluded(_los->Statics.front().Distance))
 			return sol::nullopt;
 
-		return _los.Statics.front().Distance;
+		return _los->Statics.front().Distance;
 	}
 
 	/// Check if the ray hit a room.
@@ -288,14 +288,14 @@ namespace TEN::Scripting::Collision
 	// @treturn bool Room hit status. _true if a room was hit, false otherwise._
 	bool Ray::HitRoom(const TypeOrNil<std::string>& name)
 	{
-		if (!_los.Room.IsIntersected || IsOccluded(_los.Room.Distance))
+		if (!_los->Room.IsIntersected || IsOccluded(_los->Room.Distance))
 			return false;
 
 		auto convertedString = ValueOr<std::string>(name, {});
 		if (convertedString.empty())
 			return true;
 
-		const auto& room = g_Level.Rooms[_los.Room.RoomNumber];
+		const auto& room = g_Level.Rooms[_los->Room.RoomNumber];
 		return room.Name == convertedString;
 	}
 
@@ -307,14 +307,14 @@ namespace TEN::Scripting::Collision
 	// @treturn bool Moveable hit status. _true if a moveable was hit, false otherwise._
 	bool Ray::HitMoveable(const TypeOrNil<std::string>& name)
 	{
-		if (_los.Items.empty() || IsOccluded(_los.Items.front().Distance))
+		if (_los->Items.empty() || IsOccluded(_los->Items.front().Distance))
 			return false;
 
 		auto searchName = ValueOr<std::string>(name, {});
 		if (searchName.empty())
 			return true;
 
-		for (const auto& itemLos : _los.Items)
+		for (const auto& itemLos : _los->Items)
 		{
 			if (itemLos.Item != nullptr && itemLos.Item->Name == searchName)
 				return true;
@@ -331,14 +331,14 @@ namespace TEN::Scripting::Collision
 	// @treturn bool Static mesh hit status. _true if a static mesh was hit, false otherwise._
 	bool Ray::HitStatic(const TypeOrNil<std::string>& name)
 	{
-		if (_los.Statics.empty() || IsOccluded(_los.Statics.front().Distance))
+		if (_los->Statics.empty() || IsOccluded(_los->Statics.front().Distance))
 			return false;
 
 		auto searchName = ValueOr<std::string>(name, {});
 		if (searchName.empty())
 			return true;
 
-		for (const auto& staticLos : _los.Statics)
+		for (const auto& staticLos : _los->Statics)
 		{
 			if (staticLos.Static != nullptr && staticLos.Static->Name == searchName)
 				return true;
@@ -355,10 +355,10 @@ namespace TEN::Scripting::Collision
 		constexpr auto HIT_COLOR     = Color(1.0f, 0.5f, 0.5f, 0.3f);
 		constexpr auto MISS_COLOR    = Color(0.5f, 1.0f, 0.5f, 0.3f);
 		
-		auto target = _los.Room.Position;
+		auto target = _los->Room.Position;
 
 		// Draw moveable targets.
-		for (const auto& movLos : _los.Items)
+		for (const auto& movLos : _los->Items)
 		{
 			// Skip player.
 			if (movLos.Item->ObjectNumber == ID_LARA)
@@ -373,7 +373,7 @@ namespace TEN::Scripting::Collision
 		}
 
 		// Draw static mesh targets.
-		for (const auto& staticLos : _los.Statics)
+		for (const auto& staticLos : _los->Statics)
 		{
 			// Clip all further static meshes if occlusion happened.
 			if (IsOccluded(staticLos.Distance))
@@ -383,14 +383,14 @@ namespace TEN::Scripting::Collision
 			target = staticLos.Position;
 		}
 
-		bool isIntersected = _los.Room.IsIntersected || target != _los.Room.Position;
+		bool isIntersected = _los->Room.IsIntersected || target != _los->Room.Position;
 		auto lineColor = isIntersected ? HIT_COLOR : MISS_COLOR;
 		
 		// Draw room geometry target.
-		if (!IsOccluded(_los.Room.Distance))
+		if (!IsOccluded(_los->Room.Distance))
 		{
-			DrawDebugTarget(_los.Room.Position, Quaternion::Identity, TARGET_RADIUS, lineColor, RendererDebugPage::CollisionStats);
-			target = _los.Room.Position;
+			DrawDebugTarget(_los->Room.Position, Quaternion::Identity, TARGET_RADIUS, lineColor, RendererDebugPage::CollisionStats);
+			target = _los->Room.Position;
 		}
 
 		// Draw ray.

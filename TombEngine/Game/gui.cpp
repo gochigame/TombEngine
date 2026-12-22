@@ -2124,6 +2124,9 @@ namespace TEN::Gui
 
 	int GuiController::ConvertInventoryItemToObject(int objectNumber)
 	{
+		if (objectNumber < 0 || objectNumber >= INVENTORY_TABLE_SIZE)
+			return NO_VALUE;
+
 		return InventoryObjectTable[objectNumber].ObjectNumber;
 	}
 
@@ -2802,20 +2805,20 @@ namespace TEN::Gui
 
 				if (n == *CurrentAmmoType)
 				{
-					char invTextBuffer[256];
+					auto invText = std::string();
 
 					if (AmmoObjectList[n].Amount == NO_VALUE)
 					{
-						sprintf(&invTextBuffer[0], g_GameFlow->GetString(STRING_UNLIMITED), g_GameFlow->GetString(InventoryObjectTable[AmmoObjectList[n].InventoryItem].ObjectName));
+						invText = FormatText(g_GameFlow->GetString(STRING_UNLIMITED), { g_GameFlow->GetString(InventoryObjectTable[AmmoObjectList[n].InventoryItem].ObjectName) });
 					}
 					else
 					{
-						sprintf(&invTextBuffer[0], "%d x %s", AmmoObjectList[n].Amount, g_GameFlow->GetString(InventoryObjectTable[AmmoObjectList[n].InventoryItem].ObjectName));
+						invText = fmt::format("{} x {}", AmmoObjectList[n].Amount, g_GameFlow->GetString(InventoryObjectTable[AmmoObjectList[n].InventoryItem].ObjectName));
 					}
 
 					auto color = g_GameFlow->GetSettings()->UI.OptionTextColor;
 					color.SetA(opacity * UCHAR_MAX);
-					g_Renderer.AddString(PHD_CENTER_X, 380, &invTextBuffer[0], color, (int)PrintStringFlags::Center | (int)PrintStringFlags::Outline);
+					g_Renderer.AddString(PHD_CENTER_X, 380, invText, color, (int)PrintStringFlags::Center | (int)PrintStringFlags::Outline);
 					g_Renderer.DrawObjectIn2DSpace(objectNumber, Vector2(x, y), AmmoObjectList[n].Orientation, scale, opacity);
 				}
 				else
@@ -3021,7 +3024,7 @@ namespace TEN::Gui
 
 					int numItems = 0;
 					int count = 0;
-					char textBuffer[128];
+					auto text = std::string();
 
 					switch (invObject.ObjectNumber)
 					{
@@ -3111,11 +3114,11 @@ namespace TEN::Gui
 							numItems = player.Inventory.Puzzles[invObject.ObjectNumber - ID_PUZZLE_ITEM1];
 							if (numItems <= 1)
 							{
-								sprintf(textBuffer, g_GameFlow->GetString(invObject.ObjectName));
+								text = g_GameFlow->GetString(invObject.ObjectName);
 							}
 							else
 							{
-								sprintf(textBuffer, "%d x %s", numItems, g_GameFlow->GetString(invObject.ObjectName));
+								text = fmt::format("{} x {}", numItems, g_GameFlow->GetString(invObject.ObjectName));
 							}
 						}
 
@@ -3129,16 +3132,16 @@ namespace TEN::Gui
 						{
 							if (numItems == -1)
 							{
-								sprintf(textBuffer, g_GameFlow->GetString(STRING_UNLIMITED), g_GameFlow->GetString(invObject.ObjectName));
+								text = FormatText(g_GameFlow->GetString(STRING_UNLIMITED), { g_GameFlow->GetString(invObject.ObjectName) });
 							}
 							else
 							{
-								sprintf(textBuffer, "%d x %s", numItems, g_GameFlow->GetString(invObject.ObjectName));
+								text = fmt::format("{} x {}", numItems, g_GameFlow->GetString(invObject.ObjectName));
 							}
 						}
 						else
 						{
-							sprintf(textBuffer, g_GameFlow->GetString(invObject.ObjectName));
+							text = g_GameFlow->GetString(invObject.ObjectName);
 						}
 					}
 
@@ -3152,7 +3155,7 @@ namespace TEN::Gui
 						objectNumber = int(PHD_CENTER_Y + (DISPLAY_SPACE_RES.y + 1) * 0.0625 * 2.0);
 					}
 
-					g_Renderer.AddString(PHD_CENTER_X, objectNumber, textBuffer, g_GameFlow->GetSettings()->UI.OptionTextColor, (int)PrintStringFlags::Center | (int)PrintStringFlags::Outline);
+					g_Renderer.AddString(PHD_CENTER_X, objectNumber, text, g_GameFlow->GetSettings()->UI.OptionTextColor, (int)PrintStringFlags::Center | (int)PrintStringFlags::Outline);
 				}
 
 				if (!i && !ring.ObjectListMovement) 

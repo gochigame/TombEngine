@@ -18,6 +18,7 @@ namespace TEN::Utils
 	std::wstring ToWString(const std::string& string);
 	std::wstring ToWString(const char* cString);
 	std::string  Trim(std::string string);
+	std::string FormatText(const std::string& format, const std::vector<std::string>& values);
 	bool         StartsWith(const std::string& string, const char* pref);
 	int          ToInt(const std::string& string, int fallback);
 	float        ToFloat(const std::string& string, float fallback);

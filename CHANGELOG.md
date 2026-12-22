@@ -3,6 +3,24 @@
 The dates are in European standard format where date is presented as **YYYY-MM-DD**.
 TombEngine releases are located in this repository (alongside with Tomb Editor): <https://github.com/TombEngine/TombEditorReleases>
 
+## [Unreleased]
+
+### New features
+
+* Added an optional script sandbox. It's enabled if the file `Scripts/Sandbox.txt` exists in the game directory (its content is ignored), or by the `-sandbox` command line argument.
+  * Scripts can't load DLLs or precompiled Lua code, and `package`, `dofile`, `loadfile` and most of `debug` are not available. `require` only loads scripts from the `Scripts` directory.
+  * Levels, scripts, videos, images and audio tracks can only be loaded from the game directory.
+  * Engine types can't be modified. Lists returned by the engine can't be resized, and elements of `Level.objects` are copies: assign a new table instead.
+  * The game stops if a script causes an invalid memory access which is detected by the engine.
+
+### Bug fixes
+
+* Fixed buffer overflows with long item names and custom format strings in inventory and savegame menus.
+
+### Lua API Changes
+
+* Using an object of an unloaded level, or an invalid index in `Moveable:GetItemFlags`, `Moveable:SetItemFlags`, `Moveable:SetObjectID`, `Flow.GetLevel`, `Flow.FlipMap`, `Objects.GetRoomByNumber` and audio track functions, is now reported instead of accessing invalid memory.
+
 ## [Version 2.0.2]
 
 ### New features

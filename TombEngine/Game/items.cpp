@@ -381,6 +381,12 @@ void KillItem(short const itemNumber)
 
 	if (InItemControlLoop)
 	{
+		if (2 * ItemNewRoomNo + 1 >= MAX_ROOMS)
+		{
+			TENLog("Too many items were moved or killed in one frame.", LogLevel::Warning);
+			return;
+		}
+
 		ItemNewRooms[2 * ItemNewRoomNo] = itemNumber | 0x8000;
 		ItemNewRoomNo++;
 		return;
@@ -452,6 +458,12 @@ void ItemNewRoom(short itemNumber, short roomNumber)
 {
 	if (InItemControlLoop)
 	{
+		if (2 * ItemNewRoomNo + 1 >= MAX_ROOMS)
+		{
+			TENLog("Too many items were moved or killed in one frame.", LogLevel::Warning);
+			return;
+		}
+
 		ItemNewRooms[2 * ItemNewRoomNo] = itemNumber;
 		ItemNewRooms[2 * ItemNewRoomNo + 1] = roomNumber;
 		ItemNewRoomNo++;

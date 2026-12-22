@@ -547,6 +547,9 @@ Settings* FlowHandler::GetSettings()
 
 Level* FlowHandler::GetLevel(int id)
 {
+	if (!ScriptAssertF(id >= 0 && id < (int)Levels.size(), "Level index {} does not exist.", id))
+		return nullptr;
+
 	return Levels[id];
 }
 
@@ -813,6 +816,9 @@ void FlowHandler::EnableLoadSave(bool enable)
 
 void FlowHandler::PrepareInventoryObjects()
 {
+	// Keep names alive because scripts may change the list of inventory objects at any time.
+	static auto names = std::unordered_set<std::string>{};
+
 	const auto& level = *Levels[CurrentLevel];
 	for (const auto& refInvItem : level.InventoryObjects)
 	{
@@ -821,7 +827,7 @@ void FlowHandler::PrepareInventoryObjects()
 
 		auto& invItem = InventoryObjectTable[refInvItem.ObjectID];
 
-		invItem.ObjectName = refInvItem.Name.c_str();
+		invItem.ObjectName = names.insert(refInvItem.Name).first->c_str();
 		invItem.Scale1 = refInvItem.Scale;
 		invItem.YOffset = refInvItem.YOffset;
 		invItem.Orientation = EulerAngles(ANGLE(refInvItem.Rot.x), ANGLE(refInvItem.Rot.y), ANGLE(refInvItem.Rot.z));

@@ -4,6 +4,14 @@
 #include <filesystem>
 #include "Scripting/Internal/LuaHandler.h"
 
+#include "Scripting/Internal/ScriptSandbox.h"
+
+// Precompiled scripts can corrupt memory.
+static sol::load_mode GetLoadMode()
+{
+	return TEN::Scripting::Sandbox::IsEnabled() ? sol::load_mode::text : sol::load_mode::any;
+}
+
 LuaHandler::LuaHandler(sol::state* lua) : _lua{ lua }
 {
 }
@@ -23,7 +31,7 @@ void LuaHandler::ExecuteScript(const std::string& luaFilename, bool isOptional)
 	if (isOptional && !std::filesystem::is_regular_file(luaFilename))
 		return;
 
-	auto result = _lua->safe_script_file(luaFilename, sol::script_pass_on_error);
+	auto result = _lua->safe_script_file(luaFilename, sol::script_pass_on_error, GetLoadMode());
 	if (!result.valid())
 	{
 		sol::error error = result;
@@ -36,7 +44,7 @@ void LuaHandler::ExecuteString(const std::string& command)
 	if (command.empty())
 		return;
 
-	auto result = _lua->safe_script(command, sol::environment(_lua->lua_state(), sol::create, _lua->globals()), sol::script_pass_on_error);
+	auto result = _lua->safe_script(command, sol::environment(_lua->lua_state(), sol::create, _lua->globals()), sol::script_pass_on_error, sol::detail::default_chunk_name(), GetLoadMode());
 	if (!result.valid())
 	{
 		sol::error error = result;

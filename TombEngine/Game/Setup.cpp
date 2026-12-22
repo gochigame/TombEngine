@@ -64,7 +64,8 @@ bool ObjectHandler::CheckID(GAME_OBJECT_ID objectID, bool isSilent)
 
 ObjectInfo& ObjectHandler::operator [](int objectID) 
 {
-	if (CheckID((GAME_OBJECT_ID)objectID))
+	// Check range before the cast because object ID enum is a short.
+	if (objectID >= NO_VALUE && objectID < ID_NUMBER_OBJECTS && CheckID((GAME_OBJECT_ID)objectID))
 		return _objects[objectID];
 
 	return GetFirstAvailableObject();

@@ -143,6 +143,9 @@ private:
 
 	std::unique_ptr<Room> GetRoomByNumber(int roomNumber)
 	{
+		if (!ScriptAssertF(roomNumber >= 0 && roomNumber < (int)g_Level.Rooms.size(), "Room number {} does not exist.", roomNumber))
+			return nullptr;
+
 		return std::make_unique<Room>(g_Level.Rooms[roomNumber]);
 	}
 
@@ -181,6 +184,14 @@ private:
 		_materialNameMap.clear();
 		_collidingItemsToRemove.clear();
 		_collidingItems.clear();
+
+		// Scripts may still own moveables of the previous level.
+		for (auto& [item, moveables] : _moveables)
+		{
+			for (auto* moveable : moveables)
+				moveable->Invalidate();
+		}
+		_moveables.clear();
 
 		PropertyHandler::Clear();
 	}

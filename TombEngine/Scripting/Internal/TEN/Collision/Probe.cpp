@@ -131,7 +131,7 @@ namespace TEN::Scripting::Collision
 	// @treturn Vec3 World position.
 	Vec3 Probe::GetPosition()
 	{
-		return Vec3(_pointCollision.GetPosition());
+		return Vec3(_pointCollision->GetPosition());
 	}
 
 	/// Get the room object of this probe.
@@ -139,7 +139,7 @@ namespace TEN::Scripting::Collision
 	// @treturn Room Room object.
 	std::unique_ptr<Room> Probe::GetRoom()
 	{
-		int roomNumber = _pointCollision.GetRoomNumber();
+		int roomNumber = _pointCollision->GetRoomNumber();
 		return std::make_unique<Room>(g_Level.Rooms[roomNumber]);
 	}
 
@@ -148,7 +148,7 @@ namespace TEN::Scripting::Collision
 	// @treturn string Room name.
 	std::string Probe::GetRoomName()
 	{
-		int roomNumber = _pointCollision.GetRoomNumber();
+		int roomNumber = _pointCollision->GetRoomNumber();
 		const auto& room = g_Level.Rooms[roomNumber];
 
 		return room.Name;
@@ -159,7 +159,7 @@ namespace TEN::Scripting::Collision
 	// @treturn int Room number.
 	int Probe::GetRoomNumber()
 	{
-		return _pointCollision.GetRoomNumber();
+		return _pointCollision->GetRoomNumber();
 	}
 	
 	/// Get the floor height at this probe.
@@ -167,10 +167,10 @@ namespace TEN::Scripting::Collision
 	// @treturn int Floor height. _nil: no floor exists._
 	sol::optional<int> Probe::GetFloorHeight()
 	{
-		if (_pointCollision.IsWall())
+		if (_pointCollision->IsWall())
 			return sol::nullopt;
 
-		int height = _pointCollision.GetFloorHeight();
+		int height = _pointCollision->GetFloorHeight();
 		if (height != NO_HEIGHT)
 			return height;
 
@@ -182,10 +182,10 @@ namespace TEN::Scripting::Collision
 	// @treturn int Ceiling height. _nil: no ceiling exists._
 	sol::optional<int> Probe::GetCeilingHeight()
 	{
-		if (_pointCollision.IsWall())
+		if (_pointCollision->IsWall())
 			return sol::nullopt;
 
-		int height = _pointCollision.GetCeilingHeight();
+		int height = _pointCollision->GetCeilingHeight();
 		if (height != NO_HEIGHT)
 			return height;
 
@@ -197,10 +197,10 @@ namespace TEN::Scripting::Collision
 	// @treturn int Water surface height. _nil: no water surface exists._
 	sol::optional<int> Probe::GetWaterSurfaceHeight()
 	{
-		if (_pointCollision.IsWall())
+		if (_pointCollision->IsWall())
 			return sol::nullopt;
 
-		int height = _pointCollision.GetWaterSurfaceHeight();
+		int height = _pointCollision->GetWaterSurfaceHeight();
 		if (height != NO_HEIGHT)
 			return height;
 
@@ -212,10 +212,10 @@ namespace TEN::Scripting::Collision
 	// @treturn Vec3 Floor normal. _nil: no floor exists._
 	sol::optional<Vec3> Probe::GetFloorNormal()
 	{
-		if (_pointCollision.IsWall())
+		if (_pointCollision->IsWall())
 			return sol::nullopt;
 
-		return Vec3(_pointCollision.GetFloorNormal());
+		return Vec3(_pointCollision->GetFloorNormal());
 	}
 
 	/// Get the normal of the ceiling at this probe.
@@ -223,10 +223,10 @@ namespace TEN::Scripting::Collision
 	// @treturn Vec3 Ceiling normal. _nil: no ceiling exists._
 	sol::optional<Vec3> Probe::GetCeilingNormal()
 	{
-		if (_pointCollision.IsWall())
+		if (_pointCollision->IsWall())
 			return sol::nullopt;
 
-		return Vec3(_pointCollision.GetCeilingNormal());
+		return Vec3(_pointCollision->GetCeilingNormal());
 	}
 
 	/// Get the material type of the floor at this probe.
@@ -234,11 +234,11 @@ namespace TEN::Scripting::Collision
 	// @treturn Collision.FloorMaterialType Floor material type. _nil: no floor exists._
 	sol::optional<MaterialType> Probe::GetFloorMaterialType()
 	{
-		if (_pointCollision.IsWall())
+		if (_pointCollision->IsWall())
 			return sol::nullopt;
 		
-		const auto& sector = _pointCollision.GetBottomSector();
-		auto material = sector.GetSurfaceMaterial(_pointCollision.GetPosition().x, _pointCollision.GetPosition().z, true);
+		const auto& sector = _pointCollision->GetBottomSector();
+		auto material = sector.GetSurfaceMaterial(_pointCollision->GetPosition().x, _pointCollision->GetPosition().z, true);
 		return material;
 	}
 
@@ -247,11 +247,11 @@ namespace TEN::Scripting::Collision
 	// @treturn Collision.FloorMaterialType Ceiling material type. _nil: no ceiling exists._
 	sol::optional<MaterialType> Probe::GetCeilingMaterialType()
 	{
-		if (_pointCollision.IsWall())
+		if (_pointCollision->IsWall())
 			return sol::nullopt;
 		
-		const auto& sector = _pointCollision.GetTopSector();
-		auto material = sector.GetSurfaceMaterial(_pointCollision.GetPosition().x, _pointCollision.GetPosition().z, false);
+		const auto& sector = _pointCollision->GetTopSector();
+		auto material = sector.GetSurfaceMaterial(_pointCollision->GetPosition().x, _pointCollision->GetPosition().z, false);
 		return material;
 	}
 
@@ -260,10 +260,10 @@ namespace TEN::Scripting::Collision
 	// @treturn bool Steep floor status. _true: is a steep floor, false: isn't a steep floor, nil: no floor exists._
 	sol::optional<bool> Probe::IsSteepFloor()
 	{
-		if (_pointCollision.IsWall())
+		if (_pointCollision->IsWall())
 			return false;
 
-		return _pointCollision.IsSteepFloor();
+		return _pointCollision->IsSteepFloor();
 	}
 
 	/// Check if the ceiling at this probe is steep.
@@ -271,10 +271,10 @@ namespace TEN::Scripting::Collision
 	// @treturn bool Steep ceiling status. _true: is a steep ceiling, false: isn't a steep ceiling, nil: no ceiling exists._
 	sol::optional<bool> Probe::IsSteepCeiling()
 	{
-		if (_pointCollision.IsWall())
+		if (_pointCollision->IsWall())
 			return false;
 
-		return _pointCollision.IsSteepCeiling();
+		return _pointCollision->IsSteepCeiling();
 	}
 
 	/// Check if the probe is inside a wall. Can be used to determine if a wall and ceiling exist.
@@ -282,7 +282,7 @@ namespace TEN::Scripting::Collision
 	// @treturn bool Wall status. _true: is a wall, false: isn't a wall._
 	bool Probe::IsWall()
 	{
-		return _pointCollision.IsWall();
+		return _pointCollision->IsWall();
 	}
 
 	/// Check if this probe is inside solid geometry (below a floor, above a ceiling, inside a bridge, or inside a wall).
@@ -290,9 +290,9 @@ namespace TEN::Scripting::Collision
 	// @treturn bool Inside geometry status. _true: is inside, false: is outside._
 	bool Probe::IsInsideSolidGeometry()
 	{
-		if (_pointCollision.IsWall() ||
-			_pointCollision.GetPosition().y > _pointCollision.GetFloorHeight() ||
-			_pointCollision.GetPosition().y < _pointCollision.GetCeilingHeight())
+		if (_pointCollision->IsWall() ||
+			_pointCollision->GetPosition().y > _pointCollision->GetFloorHeight() ||
+			_pointCollision->GetPosition().y < _pointCollision->GetCeilingHeight())
 		{
 			return true;
 		}
@@ -306,7 +306,7 @@ namespace TEN::Scripting::Collision
 	// @treturn bool Climbable wall status. _true: wall is climbable , false: wall isn't climbable._
 	bool Probe::IsClimbableWall(float headingAngle)
 	{
-		const auto& sector = _pointCollision.GetBottomSector();
+		const auto& sector = _pointCollision->GetBottomSector();
 		auto dirFlag = GetClimbDirectionFlags(ANGLE(headingAngle));
 		return sector.Flags.IsWallClimbable(dirFlag);
 	}
@@ -316,7 +316,7 @@ namespace TEN::Scripting::Collision
 	// @treturn bool Monkey swing sector status. _true: is a monkey swing, false: isn't a monkey swing._
 	bool Probe::IsMonkeySwing()
 	{
-		const auto& sector = _pointCollision.GetBottomSector();
+		const auto& sector = _pointCollision->GetBottomSector();
 		return sector.Flags.Monkeyswing;
 	}
 
@@ -325,7 +325,7 @@ namespace TEN::Scripting::Collision
 	// @treturn bool Death sector status. _true: is a death sector, false: isn't a death sector._
 	bool Probe::IsDeath()
 	{
-		const auto& sector = _pointCollision.GetBottomSector();
+		const auto& sector = _pointCollision->GetBottomSector();
 		return sector.Flags.Death;
 	}
 
@@ -338,7 +338,7 @@ namespace TEN::Scripting::Collision
 		constexpr auto COLOR		 = Color(1.0f, 1.0f, 0.8f, 0.2f);
 		constexpr auto DEBUG_PAGE	 = RendererDebugPage::CollisionStats;
 
-		auto pos = _pointCollision.GetPosition().ToVector3();
+		auto pos = _pointCollision->GetPosition().ToVector3();
 
 		// Preview probe position.
 		auto sphere = BoundingSphere(pos, SPHERE_RADIUS);
@@ -346,25 +346,25 @@ namespace TEN::Scripting::Collision
 		DrawDebugTarget(pos, Quaternion::Identity, TARGET_RADIUS, COLOR, DEBUG_PAGE);
 
 		// Preview floor position.
-		if (_pointCollision.GetFloorHeight() != NO_HEIGHT)
+		if (_pointCollision->GetFloorHeight() != NO_HEIGHT)
 		{
-			auto floorPos = Vector3(pos.x, _pointCollision.GetFloorHeight(), pos.z);
+			auto floorPos = Vector3(pos.x, _pointCollision->GetFloorHeight(), pos.z);
 			DrawDebugTarget(floorPos, Quaternion::Identity, TARGET_RADIUS, COLOR, DEBUG_PAGE);
 			DrawDebugLine(pos, floorPos, COLOR, DEBUG_PAGE);
 		}
 		
 		// Preview ceiling position.
-		if (_pointCollision.GetCeilingHeight() != NO_HEIGHT)
+		if (_pointCollision->GetCeilingHeight() != NO_HEIGHT)
 		{
-			auto ceilPos = Vector3(pos.x, _pointCollision.GetCeilingHeight(), pos.z);
+			auto ceilPos = Vector3(pos.x, _pointCollision->GetCeilingHeight(), pos.z);
 			DrawDebugTarget(ceilPos, Quaternion::Identity, TARGET_RADIUS, COLOR, DEBUG_PAGE);
 			DrawDebugLine(pos, ceilPos, COLOR, DEBUG_PAGE);
 		}
 
 		// Preview water surface position.
-		if (_pointCollision.GetWaterSurfaceHeight() != NO_HEIGHT)
+		if (_pointCollision->GetWaterSurfaceHeight() != NO_HEIGHT)
 		{
-			auto waterSurfacePos = Vector3(pos.x, _pointCollision.GetWaterSurfaceHeight(), pos.z);
+			auto waterSurfacePos = Vector3(pos.x, _pointCollision->GetWaterSurfaceHeight(), pos.z);
 			DrawDebugTarget(waterSurfacePos, Quaternion::Identity, TARGET_RADIUS, COLOR, DEBUG_PAGE);
 			DrawDebugLine(pos, waterSurfacePos, COLOR, DEBUG_PAGE);
 		}

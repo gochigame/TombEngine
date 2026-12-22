@@ -1,4 +1,5 @@
 #pragma once
+#include "Scripting/Internal/TEN/Objects/LevelReference.h"
 
 #include "Scripting/Internal/TEN/Objects/NamedBase.h"
 #include "Scripting/Internal/TEN/Objects/Room/RoomObject.h"
@@ -39,6 +40,6 @@ public:
 	void SetYRot(float);
 
 private:
-	AI_OBJECT & m_aiObject;
+	LevelReference<AI_OBJECT> m_aiObject;
 };
 

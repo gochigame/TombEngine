@@ -9,6 +9,7 @@
 #include "Game/room.h"
 #include "Game/Setup.h"
 #include "Math/Math.h"
+#include "Scripting/Internal/ScriptSandbox.h"
 #include "Specific/configuration.h"
 #include "Specific/level.h"
 #include "Specific/trutils.h"
@@ -498,7 +499,7 @@ void PlaySoundTrack(const std::string& track, SoundTrackType type, std::optional
 	if (!g_Configuration.EnableSound)
 		return;
 
-	if (track.empty())
+	if (track.empty() || !TEN::Scripting::Sandbox::IsPathAllowed(track))
 		return;
 
 	bool crossfade = false;
@@ -611,6 +612,9 @@ void PlaySoundTrack(const std::string& track, SoundTrackType type, std::optional
 void LoadSubtitles(const std::string& name)
 {
 	Subtitles.clear();
+
+	if (!TEN::Scripting::Sandbox::IsPathAllowed(name))
+		return;
 
 	auto subtitleName = FullAudioDirectory + name + ".srt";
 

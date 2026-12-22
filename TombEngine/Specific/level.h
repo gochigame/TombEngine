@@ -164,6 +164,7 @@ extern const std::vector<GAME_OBJECT_ID> BRIDGE_OBJECT_IDS;
 extern std::vector<int> MoveablesIds;
 extern std::vector<int> SpriteSequencesIds;
 extern LevelData g_Level;
+extern unsigned int LevelGeneration; // Changes each time a level is unloaded.
 extern int SystemNameHash;
 extern int LastLevelHash;
 

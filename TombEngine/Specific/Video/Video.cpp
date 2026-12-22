@@ -2,6 +2,7 @@
 #include "Specific/Video/Video.h"
 
 #include "Renderer/Renderer.h"
+#include "Scripting/Internal/ScriptSandbox.h"
 #include "Sound/sound.h"
 #include "Specific/EngineMain.h"
 #include "Specific/Input/Input.h"
@@ -232,6 +233,9 @@ namespace TEN::Video
 
 	bool VideoHandler::Play(const std::string& filename, VideoPlaybackMode mode, bool silent, bool loop)
 	{
+		if (!TEN::Scripting::Sandbox::IsPathAllowed(filename))
+			return false;
+
 		auto fullVideoName = filename;
 
 		// At first, attempt to load video file with original filename. Then proceed with asset directory.

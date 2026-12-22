@@ -1,4 +1,5 @@
 #pragma once
+#include "Scripting/Internal/TEN/Objects/LevelReference.h"
 
 #include "Scripting/Internal/ScriptUtil.h"
 #include "Scripting/Internal/TEN/Objects/NamedBase.h"
@@ -28,7 +29,7 @@ public:
 	Material& operator=(const Material& other) = delete;
 
 private:
-	MaterialData& _material;
+	LevelReference<MaterialData> _material;
 	int GetPropertyIndex(const std::string& name, bool silent = false) const;
 	const MaterialPropertyDefinition* GetPropertyDefinition(int index, bool warn = true) const;
 };

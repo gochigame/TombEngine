@@ -24,6 +24,7 @@
 #include "Scripting/Include/Objects/ScriptInterfaceObjectsHandler.h"
 #include "Scripting/Include/ScriptInterfaceGame.h"
 #include "Scripting/Include/ScriptInterfaceLevel.h"
+#include "Scripting/Internal/ScriptSandbox.h"
 #include "Sound/sound.h"
 #include "Specific/EngineMain.h"
 #include "Specific/Input/Input.h"
@@ -90,6 +91,7 @@ char* DataPtr;
 char* CurrentDataPtr;
 
 bool FirstLevel = true;
+unsigned int LevelGeneration = 0;
 int SystemNameHash = 0;
 int LastLevelHash  = 0;
 
@@ -1206,6 +1208,9 @@ void FreeLevel(bool partial)
 		return;
 	}
 
+	// Invalidate all script objects which refer to this level.
+	LevelGeneration++;
+
 	// Should happen before resetting items.
 	if (partial)
 		ResetRoomData();
@@ -1868,7 +1873,7 @@ bool LoadLevelFile(int levelIndex)
 
 	bool isDummyLevel = false;
 
-	if (!std::filesystem::is_regular_file(levelPath))
+	if (!TEN::Scripting::Sandbox::IsPathAllowed(levelPath) || !std::filesystem::is_regular_file(levelPath))
 	{
 		if (levelIndex == 0)
 		{

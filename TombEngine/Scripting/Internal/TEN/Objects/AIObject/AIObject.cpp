@@ -95,39 +95,39 @@ void AIObject::Register(sol::table& parent)
 
 Vec3 AIObject::GetPos() const
 {
-	return Vec3(m_aiObject.pos.Position.x, m_aiObject.pos.Position.y, m_aiObject.pos.Position.z);
+	return Vec3(m_aiObject->pos.Position.x, m_aiObject->pos.Position.y, m_aiObject->pos.Position.z);
 }
 
 void AIObject::SetPos(Vec3 const& pos)
 {
-	m_aiObject.pos.Position.x = pos.x;
-	m_aiObject.pos.Position.y = pos.y;
-	m_aiObject.pos.Position.z = pos.z;
+	m_aiObject->pos.Position.x = pos.x;
+	m_aiObject->pos.Position.y = pos.y;
+	m_aiObject->pos.Position.z = pos.z;
 }
 
 GAME_OBJECT_ID AIObject::GetObjectID() const
 {
-	return m_aiObject.objectNumber;
+	return m_aiObject->objectNumber;
 }
 
 void AIObject::SetObjectID(GAME_OBJECT_ID objNum)
 {
-	m_aiObject.objectNumber = objNum;
+	m_aiObject->objectNumber = objNum;
 }
 
 float AIObject::GetYRot() const
 {
-	return TO_DEGREES(m_aiObject.pos.Orientation.y);
+	return TO_DEGREES(m_aiObject->pos.Orientation.y);
 }
 
 void AIObject::SetYRot(float yRot)
 {
-	m_aiObject.pos.Orientation.y = ANGLE(yRot);
+	m_aiObject->pos.Orientation.y = ANGLE(yRot);
 }
 
 std::string AIObject::GetName() const
 {
-	return m_aiObject.Name;
+	return m_aiObject->Name;
 }
 
 void AIObject::SetName(const std::string& id)
@@ -135,11 +135,11 @@ void AIObject::SetName(const std::string& id)
 	if (!ScriptAssert(!id.empty(), "Name cannot be blank. Not setting name."))
 		return;
 
-	if (_callbackSetName(id, m_aiObject))
+	if (_callbackSetName(id, *m_aiObject))
 	{
 		// Remove old name if it exists.
-		_callbackRemoveName(m_aiObject.Name);
-		m_aiObject.Name = id;
+		_callbackRemoveName(m_aiObject->Name);
+		m_aiObject->Name = id;
 	}
 	else
 	{
@@ -150,12 +150,12 @@ void AIObject::SetName(const std::string& id)
 
 std::unique_ptr<Room> AIObject::GetRoom() const
 {
-	return std::make_unique<Room>(g_Level.Rooms[m_aiObject.roomNumber]);
+	return std::make_unique<Room>(g_Level.Rooms[m_aiObject->roomNumber]);
 }
 
 int AIObject::GetRoomNumber() const
 {
-	return m_aiObject.roomNumber;
+	return m_aiObject->roomNumber;
 }
 
 void AIObject::SetRoomNumber(short room)
@@ -168,5 +168,5 @@ void AIObject::SetRoomNumber(short room)
 		return;
 	}
 
-	m_aiObject.roomNumber = room;
+	m_aiObject->roomNumber = room;
 }

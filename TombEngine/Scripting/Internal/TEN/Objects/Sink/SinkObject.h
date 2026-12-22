@@ -1,4 +1,5 @@
 #pragma once
+#include "Scripting/Internal/TEN/Objects/LevelReference.h"
 
 #include "Game/Sink.h"
 #include "Scripting/Internal/TEN/Objects/NamedBase.h"
@@ -17,7 +18,7 @@ namespace TEN::Scripting::Objects
 	private:
 		// Fields
 
-		SinkInfo& _sink;
+		LevelReference<SinkInfo> _sink;
 
 	public:
 		// Aliases

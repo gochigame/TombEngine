@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Game/collision/Point.h"
+#include "Scripting/Internal/TEN/Objects/LevelReference.h"
 #include "Scripting/Internal/ScriptUtil.h"
 #include "Scripting/Internal/TEN/Objects/Room/RoomObject.h"
 
@@ -23,7 +24,7 @@ namespace TEN::Scripting::Collision
     private:
         // Fields
 
-		PointCollisionData _pointCollision = PointCollisionData();
+		LevelValue<PointCollisionData> _pointCollision = PointCollisionData();
 
     public:
         // Constructors

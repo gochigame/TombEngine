@@ -930,7 +930,10 @@ if not exist "%ScriptsDir%\Strings.lua" xcopy /Y "$(SolutionDir)Scripts\Strings.
     <ClInclude Include="Scripting\Internal\LuaHandler.h" />
     <ClInclude Include="Scripting\Internal\ReservedScriptNames.h" />
     <ClInclude Include="Scripting\Internal\ScriptAssert.h" />
+    <ClInclude Include="Scripting\Internal\ScriptContainers.h" />
+    <ClInclude Include="Scripting\Internal\ScriptSandbox.h" />
     <ClInclude Include="Scripting\Internal\ScriptUtil.h" />
+    <ClInclude Include="Scripting\Internal\TEN\Objects\LevelReference.h" />
     <ClInclude Include="Scripting\Internal\TEN\Effects\FeatherModes.h" />
     <ClInclude Include="Scripting\Internal\TEN\Effects\ParticleAnimTypes.h" />
     <ClInclude Include="Scripting\Internal\TEN\Collision\MaterialTypes.h" />
@@ -1479,6 +1482,7 @@ if not exist "%ScriptsDir%\Strings.lua" xcopy /Y "$(SolutionDir)Scripts\Strings.
     <ClCompile Include="Scripting\Internal\LuaHandler.cpp" />
     <ClCompile Include="Scripting\Internal\ScriptAssert.cpp" />
     <ClCompile Include="Scripting\Internal\ScriptInterfaceState.cpp" />
+    <ClCompile Include="Scripting\Internal\ScriptSandbox.cpp" />
     <ClCompile Include="Scripting\Internal\ScriptUtil.cpp" />
     <ClCompile Include="Scripting\Internal\TEN\Collision\CollisionHandler.cpp" />
     <ClCompile Include="Scripting\Internal\TEN\Collision\Probe.cpp" />

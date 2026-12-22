@@ -61,17 +61,17 @@ void SoundSource::Register(sol::table& parent)
 
 Vec3 SoundSource::GetPos() const
 {
-	return Vec3(m_soundSource.Position);
+	return Vec3(m_soundSource->Position);
 }
 
 void SoundSource::SetPos(Vec3 const& pos)
 {
-	m_soundSource.Position = Vector3i(pos.x, pos.y, pos.z);
+	m_soundSource->Position = Vector3i(pos.x, pos.y, pos.z);
 }
 
 std::string SoundSource::GetName() const
 {
-	return m_soundSource.Name;
+	return m_soundSource->Name;
 }
 
 void SoundSource::SetName(std::string const& id) 
@@ -81,11 +81,11 @@ void SoundSource::SetName(std::string const& id)
 		return;
 	}
 
-	if (_callbackSetName(id, m_soundSource))
+	if (_callbackSetName(id, *m_soundSource))
 	{
 		// remove the old name if we have one
-		_callbackRemoveName(m_soundSource.Name);
-		m_soundSource.Name = id;
+		_callbackRemoveName(m_soundSource->Name);
+		m_soundSource->Name = id;
 	}
 	else
 	{
@@ -96,10 +96,10 @@ void SoundSource::SetName(std::string const& id)
 
 int SoundSource::GetSoundID() const
 {
-	return m_soundSource.SoundID;
+	return m_soundSource->SoundID;
 }
 
 void SoundSource::SetSoundID(int soundID)
 {	
-	m_soundSource.SoundID = soundID;
+	m_soundSource->SoundID = soundID;
 }

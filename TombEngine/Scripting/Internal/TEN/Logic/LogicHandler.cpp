@@ -9,6 +9,7 @@
 #include "Scripting/Include/Flow/ScriptInterfaceFlowHandler.h"
 #include "Scripting/Internal/ReservedScriptNames.h"
 #include "Scripting/Internal/ScriptAssert.h"
+#include "Scripting/Internal/ScriptSandbox.h"
 #include "Scripting/Internal/ScriptUtil.h"
 #include "Scripting/Internal/TEN/Logic/EventType.h"
 #include "Scripting/Internal/TEN/Logic/LevelEndReason.h"
@@ -461,11 +462,18 @@ void LogicHandler::ResetScripts(bool clearGameVars)
 	for (auto& callbacks : _callbackSets)
 		callbacks.clear();
 
-	auto currentPackage = _handler.GetState()->get<sol::table>("package");
-	auto currentLoaded = currentPackage.get<sol::table>("loaded");
+	if (Sandbox::IsEnabled())
+	{
+		Sandbox::ResetModules(_handler.GetState()->lua_state());
+	}
+	else
+	{
+		auto currentPackage = _handler.GetState()->get<sol::table>("package");
+		auto currentLoaded = currentPackage.get<sol::table>("loaded");
 
-	for (auto& [first, second] : currentLoaded)
-		currentLoaded[first] = sol::nil;
+		for (auto& [first, second] : currentLoaded)
+			currentLoaded[first] = sol::nil;
+	}
 
 	if (clearGameVars)
 		ResetGameTables();

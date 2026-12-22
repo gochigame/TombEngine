@@ -328,6 +328,9 @@ GAME_OBJECT_ID Moveable::GetObjectID() const
 // shiva:SetObjectID(TEN.Objects.ObjID.BIGMEDI_ITEM)
 void Moveable::SetObjectID(GAME_OBJECT_ID id) 
 {
+	if (!ScriptAssertF(id > NO_VALUE && id < ID_NUMBER_OBJECTS, "Object ID {} does not exist.", (int)id))
+		return;
+
 	_moveable->ObjectNumber = id;
 	_moveable->ResetModelToDefault();
 	SetAnimation(_moveable, 0);
@@ -720,8 +723,16 @@ void Moveable::SetCustomEffect(const ScriptColor& col1, const ScriptColor& col2,
 // @function Moveable:GetItemFlags
 // @tparam int index Index of the ItemFlag, can be between 0 and 7.
 // @treturn int The value contained in the ItemFlags[index].
+static bool IsItemFlagIndexValid(int index)
+{
+	return ScriptAssertF(index >= 0 && index < ITEM_FLAG_COUNT, "Item flag index {} is out of range [0, {}].", index, ITEM_FLAG_COUNT - 1);
+}
+
 short Moveable::GetItemFlags(int index) const
 {
+	if (!IsItemFlagIndexValid(index))
+		return 0;
+
 	return _moveable->ItemFlags[index];
 }
 
@@ -731,6 +742,9 @@ short Moveable::GetItemFlags(int index) const
 // @tparam int index Index of the ItemFlag where to store the value.
 void Moveable::SetItemFlags(short value, int index)
 {
+	if (!IsItemFlagIndexValid(index))
+		return;
+
 	_moveable->ItemFlags[index] = value;
 }
 

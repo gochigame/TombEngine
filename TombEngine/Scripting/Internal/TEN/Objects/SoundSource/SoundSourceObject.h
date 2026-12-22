@@ -1,4 +1,5 @@
 #pragma once
+#include "Scripting/Internal/TEN/Objects/LevelReference.h"
 
 #include "Scripting/Internal/TEN/Objects/NamedBase.h"
 #include "Math/Math.h"
@@ -32,6 +33,6 @@ public:
 	void SetName(std::string const &);
 
 private:
-	SoundSourceInfo & m_soundSource;
+	LevelReference<SoundSourceInfo> m_soundSource;
 };
 

@@ -76,18 +76,18 @@ void CameraObject::Register(sol::table& parent)
 
 Vec3 CameraObject::GetPos() const
 {
-	return Vec3(m_camera.Position);
+	return Vec3(m_camera->Position);
 }
 
 void CameraObject::SetPos(Vec3 const& pos)
 {
-	m_camera.Position = Vector3i(pos.x, pos.y, pos.z);
-	RefreshFixedCamera(m_camera.Index);
+	m_camera->Position = Vector3i(pos.x, pos.y, pos.z);
+	RefreshFixedCamera(m_camera->Index);
 }
 
 std::string CameraObject::GetName() const
 {
-	return m_camera.Name;
+	return m_camera->Name;
 }
 
 void CameraObject::SetName(std::string const & id) 
@@ -95,11 +95,11 @@ void CameraObject::SetName(std::string const & id)
 	if (!ScriptAssert(!id.empty(), "Name cannot be blank. Not setting name."))
 		return;
 
-	if (_callbackSetName(id, m_camera))
+	if (_callbackSetName(id, *m_camera))
 	{
 		// Remove old name if it exists.
-		_callbackRemoveName(m_camera.Name);
-		m_camera.Name = id;
+		_callbackRemoveName(m_camera->Name);
+		m_camera->Name = id;
 	}
 	else
 	{
@@ -110,12 +110,12 @@ void CameraObject::SetName(std::string const & id)
 
 std::unique_ptr<Room> CameraObject::GetRoom() const
 {
-	return std::make_unique<Room>(g_Level.Rooms[m_camera.RoomNumber]);
+	return std::make_unique<Room>(g_Level.Rooms[m_camera->RoomNumber]);
 }
 
 int CameraObject::GetRoomNumber() const
 {
-	return m_camera.RoomNumber;
+	return m_camera->RoomNumber;
 }
 
 void CameraObject::SetRoomNumber(short room)
@@ -128,12 +128,12 @@ void CameraObject::SetRoomNumber(short room)
 		return;
 	}
 
-	m_camera.RoomNumber = room;
+	m_camera->RoomNumber = room;
 }
 
 void CameraObject::Play(sol::optional<Moveable&> targetObj)
 {
-	Camera.number = m_camera.Index;
+	Camera.number = m_camera->Index;
 	Camera.type = CameraType::Fixed;
 	Camera.timer = 0;
 
@@ -141,7 +141,7 @@ void CameraObject::Play(sol::optional<Moveable&> targetObj)
 	Camera.speed = g_Level.Cameras[Camera.number].Speed + 1;
 
 	// If camera has switched, and camera is gliding, disable interpolation.
-	if (Camera.last != m_camera.Index || Camera.lastType != CameraType::Fixed)
+	if (Camera.last != m_camera->Index || Camera.lastType != CameraType::Fixed)
 		Camera.DisableInterpolation = (Camera.speed == 1);
 
 	if (targetObj.has_value()) //Otherwise, it will point to Lara by default.

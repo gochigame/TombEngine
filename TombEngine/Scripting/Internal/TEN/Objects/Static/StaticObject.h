@@ -1,4 +1,5 @@
 #pragma once
+#include "Scripting/Internal/TEN/Objects/LevelReference.h"
 
 #include "Game/room.h"
 #include "Scripting/Internal/TEN/Objects/NamedBase.h"
@@ -22,7 +23,7 @@ namespace TEN::Scripting
 	private:
 		// Fields
 
-		StaticMesh& _static;
+		LevelReference<StaticMesh> _static;
 
 	public:
 		// Aliases

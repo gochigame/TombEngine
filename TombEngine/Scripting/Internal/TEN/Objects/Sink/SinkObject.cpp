@@ -45,7 +45,7 @@ namespace TEN::Scripting::Objects
 	// @treturn string Name.
 	std::string Sink::GetName() const
 	{
-		return _sink.Name;
+		return _sink->Name;
 	}
 
 	/// Get this sink's world position.
@@ -53,7 +53,7 @@ namespace TEN::Scripting::Objects
 	// @treturn Vec3 World position.
 	Vec3 Sink::GetPosition() const
 	{
-		return Vec3(_sink.Position);
+		return Vec3(_sink->Position);
 	}
 
 	/// Get this sink's strength.
@@ -61,7 +61,7 @@ namespace TEN::Scripting::Objects
 	// @treturn int Strength.
 	int Sink::GetStrength() const
 	{
-		return _sink.Strength;
+		return _sink->Strength;
 	}
 
 	/// Set this sink's unique string identifier.
@@ -72,10 +72,10 @@ namespace TEN::Scripting::Objects
 		if (!ScriptAssert(!name.empty(), "Name cannot be blank. Not setting name."))
 			return;
 
-		if (_callbackSetName(name, _sink))
+		if (_callbackSetName(name, *_sink))
 		{
-			_callbackRemoveName(_sink.Name);
-			_sink.Name = name;
+			_callbackRemoveName(_sink->Name);
+			_sink->Name = name;
 		}
 		else
 		{
@@ -89,7 +89,7 @@ namespace TEN::Scripting::Objects
 	// @tparam Vec3 pos New world position.
 	void Sink::SetPosition(const Vec3& pos)
 	{
-		_sink.Position = pos.ToVector3();
+		_sink->Position = pos.ToVector3();
 	}
 
 	/// Set this sink's strength.
@@ -101,6 +101,6 @@ namespace TEN::Scripting::Objects
 		constexpr auto STRENGTH_MAX = 32;
 		constexpr auto STRENGTH_MIN = 1;
 
-		_sink.Strength = std::clamp(strength, STRENGTH_MIN, STRENGTH_MAX);
+		_sink->Strength = std::clamp(strength, STRENGTH_MIN, STRENGTH_MAX);
 	}
 }

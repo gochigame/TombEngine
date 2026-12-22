@@ -3,6 +3,7 @@
 
 #include <filesystem>
 
+#include "Scripting/Internal/ScriptSandbox.h"
 #include "Specific/EngineMain.h"
 
 namespace TEN::Renderer 
@@ -33,7 +34,7 @@ namespace TEN::Renderer
 	{
 		std::unique_ptr<ITexture2D> texture;
 
-		if (std::filesystem::is_regular_file(path))
+		if (!path.empty() && TEN::Scripting::Sandbox::IsPathAllowed(path) && std::filesystem::is_regular_file(path))
 		{
 			texture = _graphicsDevice->CreateTexture2DFromFile(path);
 		}
