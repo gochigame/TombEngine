@@ -26,6 +26,9 @@ namespace TEN::Renderer
 		if (file.is_open() && file >> mode)
 			_staticMode = std::clamp(mode, 0, STATIC_MODE_COUNT - 1);
 
+		if (file.is_open() && file >> mode)
+			_usePortals = (mode != 0);
+
 		TENLog("Static mode " + std::to_string(_staticMode), LogLevel::Info);
 	}
 
@@ -65,12 +68,81 @@ namespace TEN::Renderer
 	void Renderer::SwitchStaticMode()
 	{
 		_staticMode = (_staticMode + 1) % STATIC_MODE_COUNT;
-		_staticModeTextTime = 120;
+		_showStaticMode = true;
 		_perfFrames = 0;
 		_perfTimes = {};
 		_perfDrawCalls = 0;
 		_constantBufferBytes = 0;
 		TENLog("Static mode " + std::to_string(_staticMode), LogLevel::Info);
+	}
+
+	void Renderer::SwitchPortals()
+	{
+		_usePortals = !_usePortals;
+		_showStaticMode = true;
+		_perfFrames = 0;
+		_perfTimes = {};
+		_perfDrawCalls = 0;
+		_constantBufferBytes = 0;
+		TENLog(std::string("Portal culling ") + (_usePortals ? "on" : "off"), LogLevel::Info);
+	}
+
+	void Renderer::HideStaticMode()
+	{
+		_showStaticMode = !_showStaticMode;
+	}
+
+	void Renderer::DrawStaticModeText()
+	{
+		if (!_showStaticMode)
+			return;
+
+		static const char* names[] = { "0 original", "1 small uploads", "2 batches", "3 batches, skip < 2 px", "4 batches, skip < 5 px" };
+
+		auto text = std::stringstream{};
+		text.precision(1);
+		text << std::fixed << "F8 statics: " << names[_staticMode] << "   F7 portals: " << (_usePortals ? "on" : "off")
+			 << "   " << _fps << " fps, engine " << _perfSmoothFrame << " ms, " << _numDrawCalls << " draws   (F6 hides)";
+		AddString(text.str(), Vector2(400, 575), Color(1.0f, 1.0f, 1.0f), 0.45f, (int)PrintStringFlags::Center | (int)PrintStringFlags::Outline);
+	}
+
+	// Every active room whose box touches the view frustum, nearest first, without walking portals.
+
+	void Renderer::CollectRoomsInFrustum(RenderView& renderView, bool onlyRooms)
+	{
+		auto rooms = std::vector<std::pair<float, int>>{};
+		for (int i = 0; i < (int)g_Level.Rooms.size(); i++)
+		{
+			const auto& box = _rooms[i].BoundingBox;
+			bool isCameraRoom = (i == renderView.Camera.RoomNumber);
+
+			if (!isCameraRoom && (!g_Level.Rooms[i].Active() ||
+				!renderView.Camera.Frustum.AABBInFrustum(Vector3(box.Center) - Vector3(box.Extents), Vector3(box.Center) + Vector3(box.Extents))))
+			{
+				continue;
+			}
+
+			rooms.push_back({ isCameraRoom ? -1.0f : Vector3::Distance(renderView.Camera.WorldPosition, box.Center), i });
+		}
+
+		std::sort(rooms.begin(), rooms.end());
+
+		for (const auto& [distance, roomNumber] : rooms)
+		{
+			auto& room = _rooms[roomNumber];
+			room.Visited = true;
+			renderView.RoomsToDraw.push_back(&room);
+
+			CollectLightsForRoom(roomNumber, renderView);
+			CollectDecalsForRoom(roomNumber, renderView);
+
+			if (!onlyRooms)
+			{
+				CollectItems(roomNumber, renderView);
+				CollectStatics(roomNumber, renderView);
+				CollectEffects(roomNumber);
+			}
+		}
 	}
 
 	bool Renderer::IsStaticTooSmall(const RenderView& view, const BoundingSphere& sphere) const
@@ -276,6 +348,7 @@ namespace TEN::Renderer
 	void Renderer::EndPerfFrame(int staticCount, int roomCount)
 	{
 		_perfTimes[(int)PerfSlot::Frame] += std::chrono::duration<double, std::milli>(_perfLast - _perfFrameStart).count();
+		_perfSmoothFrame += (std::chrono::duration<double, std::milli>(_perfLast - _perfFrameStart).count() - _perfSmoothFrame) * 0.05;
 		_perfDrawCalls += _numDrawCalls;
 		_perfFrames++;
 
@@ -286,7 +359,7 @@ namespace TEN::Renderer
 
 		auto text = std::stringstream{};
 		text.precision(2);
-		text << std::fixed << "PERF mode " << _staticMode << " camera " << (int)Camera.pos.x << " " << (int)Camera.pos.y << " " << (int)Camera.pos.z;
+		text << std::fixed << "PERF mode " << _staticMode << (_usePortals ? "" : " no-portals") << " camera " << (int)Camera.pos.x << " " << (int)Camera.pos.y << " " << (int)Camera.pos.z;
 		for (int i = 0; i < (int)PerfSlot::Count; i++)
 			text << " " << names[i] << " " << _perfTimes[i] / _perfFrames;
 

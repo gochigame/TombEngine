@@ -597,6 +597,17 @@ namespace TEN::Input
 			g_Renderer.SwitchStaticMode();
 		dbStaticMode = !KeyMap[OIS::KC_F8];
 
+		// Switch portal culling (experiment).
+		static bool dbPortals = true;
+		if (KeyMap[OIS::KC_F7] && dbPortals)
+			g_Renderer.SwitchPortals();
+		dbPortals = !KeyMap[OIS::KC_F7];
+
+		static bool dbHideMode = true;
+		if (KeyMap[OIS::KC_F6] && dbHideMode)
+			g_Renderer.HideStaticMode();
+		dbHideMode = !KeyMap[OIS::KC_F6];
+
 		if (!DebugMode)
 			return;
 

@@ -55,7 +55,10 @@ namespace TEN::Renderer
 			}
 		}
 
-		GetVisibleRooms(NO_VALUE, renderView.Camera.RoomNumber, VIEW_PORT, false, 0, onlyRooms, renderView);
+		if (_usePortals)
+			GetVisibleRooms(NO_VALUE, renderView.Camera.RoomNumber, VIEW_PORT, false, 0, onlyRooms, renderView);
+		else
+			CollectRoomsInFrustum(renderView, onlyRooms);
 
 		_invalidateCache = false;
 

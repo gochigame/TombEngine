@@ -247,7 +247,9 @@ namespace TEN::Renderer
 		};
 
 		int										 _staticMode		  = 2;
-		int										 _staticModeTextTime  = 0;
+		bool									 _usePortals		  = true;
+		bool									 _showStaticMode	  = false;
+		double									 _perfSmoothFrame	  = 0.0;
 		bool									 _staticBatchesReady  = false;
 		std::vector<bool>						 _staticIsBatched	  = {}; // Key = static ID.
 		std::vector<int>						 _materialClasses	  = {}; // Key = material index, value = first material with equal settings.
@@ -280,6 +282,8 @@ namespace TEN::Renderer
 		long long											  _constantBufferBytes = 0;
 
 		void MarkPerf(PerfSlot slot);
+		void CollectRoomsInFrustum(RenderView& renderView, bool onlyRooms);
+		void DrawStaticModeText();
 		void EndPerfFrame(int staticCount, int roomCount);
 
 		// Rooms and collector
@@ -823,6 +827,8 @@ namespace TEN::Renderer
 		void DrawDebugRenderTargets(RenderView& view);
 		void SwitchDebugPage(bool goBack);
 		void SwitchStaticMode();
+		void SwitchPortals();
+		void HideStaticMode();
 		RendererDebugPage GetCurrentDebugPage();
 
 		void ChangeScreenResolution(int width, int height, bool windowed);

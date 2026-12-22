@@ -2049,12 +2049,7 @@ namespace TEN::Renderer
 			DrawDisplaySprites(view, false);
 
 			DrawDebugRenderTargets(view);
-			if (_staticModeTextTime > 0)
-			{
-				static const char* names[] = { "0: original", "1: small uploads", "2: batches", "3: batches, skip < 2 px", "4: batches, skip < 5 px" };
-				AddString(std::string("Static mode ") + names[_staticMode], Vector2(400, 560), Color(1.0f, 1.0f, 1.0f), 0.7f, (int)PrintStringFlags::Center | (int)PrintStringFlags::Outline);
-				_staticModeTextTime--;
-			}
+			DrawStaticModeText();
 			DrawAllStrings();
 			DrawDisplaySprites(view, true);
 		}
