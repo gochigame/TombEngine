@@ -250,6 +250,7 @@ namespace TEN::Renderer
 		int										 _staticModeTextTime  = 0;
 		bool									 _staticBatchesReady  = false;
 		std::vector<bool>						 _staticIsBatched	  = {}; // Key = static ID.
+		std::vector<int>						 _materialClasses	  = {}; // Key = material index, value = first material with equal settings.
 		std::vector<StaticBatch>				 _staticBatches		  = {};
 		std::vector<int>						 _staticBatchIndices  = {};
 		ComPtr<ID3D11Buffer>					 _staticInstances	  = nullptr;
@@ -259,6 +260,8 @@ namespace TEN::Renderer
 		int										 _staticBatchIndexBufferSize = 0;
 
 		void LoadStaticMode();
+		void ClassifyMaterials();
+		bool IsStaticBatched(int objectNumber);
 		void PrepareStaticBatches(RenderView& view);
 		void DrawStaticBatches(RendererPass rendererPass);
 		void UpdateInstancedStatics(int count);
@@ -267,7 +270,7 @@ namespace TEN::Renderer
 		// Frame profile (experiment), microseconds summed over PERF_FRAMES frames and written to the log.
 
 		static constexpr auto PERF_FRAMES = 60;
-		enum class PerfSlot { Collect, Prepare, Sky, Batches, GBuffer, Opaque, Sorted, Post, Frame, Count };
+		enum class PerfSlot { Collect, Prepare, Sky, Batches, GBuffer, Opaque, Sort, Sorted, Post, Frame, Count };
 
 		std::array<double, (int)PerfSlot::Count>			  _perfTimes		 = {};
 		std::chrono::high_resolution_clock::time_point		  _perfLast			 = {};

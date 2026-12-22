@@ -18,6 +18,8 @@ namespace TEN::Renderer
 
 	void Renderer::LoadStaticMode()
 	{
+		ClassifyMaterials();
+
 		// Optional file with the mode number.
 		auto file = std::ifstream(GetAssetPath(L"Scripts\\static_mode.txt"));
 		int mode = _staticMode;
@@ -25,6 +27,39 @@ namespace TEN::Renderer
 			_staticMode = std::clamp(mode, 0, STATIC_MODE_COUNT - 1);
 
 		TENLog("Static mode " + std::to_string(_staticMode), LogLevel::Info);
+	}
+
+	void Renderer::ClassifyMaterials()
+	{
+		// Tomb Editor writes a material per texture file, most of them with the same settings.
+		const auto& materials = g_Level.Materials;
+		_materialClasses.resize(materials.size());
+
+		for (int i = 0; i < (int)materials.size(); i++)
+		{
+			_materialClasses[i] = i;
+			for (int j = 0; j < i; j++)
+			{
+				if (_materialClasses[j] == j &&
+					materials[j].Type == materials[i].Type &&
+					materials[j].HasHeightMap == materials[i].HasHeightMap &&
+					materials[j].HasAmbientOcclusionMap == materials[i].HasAmbientOcclusionMap &&
+					materials[j].HasEmissiveMap == materials[i].HasEmissiveMap &&
+					materials[j].Parameters0 == materials[i].Parameters0 &&
+					materials[j].Parameters1 == materials[i].Parameters1 &&
+					materials[j].Parameters2 == materials[i].Parameters2 &&
+					materials[j].Parameters3 == materials[i].Parameters3)
+				{
+					_materialClasses[i] = j;
+					break;
+				}
+			}
+		}
+	}
+
+	bool Renderer::IsStaticBatched(int objectNumber)
+	{
+		return _staticBatchesReady && _currentMirror == nullptr && _staticIsBatched[Statics.GetIndex(objectNumber)];
 	}
 
 	void Renderer::SwitchStaticMode()
@@ -143,7 +178,7 @@ namespace TEN::Renderer
 						candidate.Bucket = &bucket;
 
 					if (candidate.Bucket->Texture == bucket.Texture && candidate.Bucket->BlendMode == bucket.BlendMode &&
-						candidate.Bucket->MaterialIndex == bucket.MaterialIndex)
+						_materialClasses[candidate.Bucket->MaterialIndex] == _materialClasses[bucket.MaterialIndex])
 					{
 						batch = &candidate;
 						break;
@@ -247,7 +282,7 @@ namespace TEN::Renderer
 		if (_perfFrames < PERF_FRAMES)
 			return;
 
-		static const char* names[] = { "collect", "prepare", "sky", "batches", "gbuffer", "opaque", "sorted", "post", "frame" };
+		static const char* names[] = { "collect", "prepare", "sky", "batches", "gbuffer", "opaque", "sort", "sorted", "post", "frame" };
 
 		auto text = std::stringstream{};
 		text.precision(2);

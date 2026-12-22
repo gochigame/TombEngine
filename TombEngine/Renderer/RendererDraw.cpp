@@ -1991,6 +1991,7 @@ namespace TEN::Renderer
 		MarkPerf(PerfSlot::Opaque);
 		DoRenderPass(RendererPass::CollectTransparentFaces, view, false);
 		SortTransparentFaces(view);
+		MarkPerf(PerfSlot::Sort);
 
 		DoRenderPass(RendererPass::Transparent, view, true);
 		DoRenderPass(RendererPass::GunFlashes, view, true); // HACK: Gunflashes are drawn after everything because they are near camera.
@@ -2725,10 +2726,10 @@ namespace TEN::Renderer
 
 			for (auto it = view.SortedStaticsToDraw.begin(); it != view.SortedStaticsToDraw.end(); it++)
 			{
-				auto statics = it->second;
+				const auto& statics = it->second;
 
 				auto* refStatic = statics[0];
-				if (_staticBatchesReady && _currentMirror == nullptr && _staticIsBatched[Statics.GetIndex(refStatic->ObjectNumber)])
+				if (IsStaticBatched(refStatic->ObjectNumber))
 					continue;
 
 				auto& refStaticObj = GetStaticRendererObject(refStatic->ObjectNumber);
@@ -2823,7 +2824,7 @@ namespace TEN::Renderer
 			// Collect sorted blend modes faces ordered by room if doing transparent pass.
 			for (auto it = view.SortedStaticsToDraw.begin(); it != view.SortedStaticsToDraw.end(); it++)
 			{
-				auto statics = it->second;
+				const auto& statics = it->second;
 
 				auto* refStatic = statics[0];
 				auto& refStaticObj = GetStaticRendererObject(refStatic->ObjectNumber);
@@ -3572,14 +3573,20 @@ namespace TEN::Renderer
 
 	void Renderer::SortTransparentFaces(RenderView& view)
 	{
-		std::sort(
-			view.TransparentObjectsToDraw.begin(),
-			view.TransparentObjectsToDraw.end(),
-			[](RendererSortableObject& a, RendererSortableObject& b)
-			{
-				return (a.Distance > b.Distance);
-			}
-		);
+		// Sort small keys: the objects are large.
+		auto& objects = view.TransparentObjectsToDraw;
+		auto keys = std::vector<std::pair<int, int>>(objects.size());
+		for (int i = 0; i < (int)objects.size(); i++)
+			keys[i] = { -objects[i].Distance, i };
+
+		std::sort(keys.begin(), keys.end());
+
+		auto sorted = std::remove_reference_t<decltype(objects)>{};
+		sorted.reserve(objects.size());
+		for (const auto& key : keys)
+			sorted.push_back(objects[key.second]);
+
+		objects = std::move(sorted);
 	}
 
 	void Renderer::DrawSortedFaces(RenderView& view)
@@ -3675,10 +3682,14 @@ namespace TEN::Renderer
 			}
 			else if (object->ObjectType == RendererObjectType::Static)
 			{
+				bool isBatched = !object->Bucket->Animated && IsStaticBatched(object->Static->ObjectNumber);
+
 				while (i < view.TransparentObjectsToDraw.size() &&
 					view.TransparentObjectsToDraw[i].ObjectType == object->ObjectType &&
-					view.TransparentObjectsToDraw[i].Static->RoomNumber == object->Static->RoomNumber &&
-					view.TransparentObjectsToDraw[i].Static->IndexInRoom == object->Static->IndexInRoom &&
+					((view.TransparentObjectsToDraw[i].Static->RoomNumber == object->Static->RoomNumber &&
+					  view.TransparentObjectsToDraw[i].Static->IndexInRoom == object->Static->IndexInRoom) ||
+					 (isBatched && IsStaticBatched(view.TransparentObjectsToDraw[i].Static->ObjectNumber) &&
+					  _materialClasses[view.TransparentObjectsToDraw[i].Bucket->MaterialIndex] == _materialClasses[object->Bucket->MaterialIndex])) &&
 					view.TransparentObjectsToDraw[i].Bucket->Texture == object->Bucket->Texture &&
 					view.TransparentObjectsToDraw[i].Bucket->Animated == object->Bucket->Animated &&
 					view.TransparentObjectsToDraw[i].BlendMode == object->BlendMode &&
@@ -3934,20 +3945,30 @@ namespace TEN::Renderer
 			SetDepthState(DepthState::Read);
 			SetCullMode(CullMode::CounterClockwise);
 
-			_shaders.Bind(Shader::InstancedStatics);
 		}
+
+		bool isBatched = !objectInfo->Bucket->Animated && IsStaticBatched(objectInfo->Static->ObjectNumber);
+		_shaders.Bind(isBatched ? Shader::BatchedStatics : Shader::InstancedStatics);
 		
 		_sortedPolygonsIndexBuffer.Update(_context.Get(), _sortedPolygonsIndices, 0, (int)_sortedPolygonsIndices.size());
 		_context->IASetIndexBuffer(_sortedPolygonsIndexBuffer.Buffer.Get(), DXGI_FORMAT_R32_UINT, 0);
 
-		auto world = objectInfo->Static->World;
-		_stInstancedStaticMeshBuffer.StaticMeshes[0].World = world;
+		if (isBatched)
+		{
+			_context->VSSetShaderResources((int)TextureRegister::StaticInstances, 1, _staticInstancesView.GetAddressOf());
+			_context->PSSetShaderResources((int)TextureRegister::StaticInstances, 1, _staticInstancesView.GetAddressOf());
+		}
+		else
+		{
+			auto world = objectInfo->Static->World;
+			_stInstancedStaticMeshBuffer.StaticMeshes[0].World = world;
 
-		_stInstancedStaticMeshBuffer.StaticMeshes[0].Color = objectInfo->Static->Color;
-		_stInstancedStaticMeshBuffer.StaticMeshes[0].Ambient = objectInfo->Room->AmbientLight;
-		_stInstancedStaticMeshBuffer.StaticMeshes[0].LightMode = (int)GetStaticRendererObject(objectInfo->Static->ObjectNumber).ObjectMeshes[0]->LightMode;
-		BindInstancedStaticLights(objectInfo->Static->LightsToDraw, 0);
-		UpdateInstancedStatics(1);
+			_stInstancedStaticMeshBuffer.StaticMeshes[0].Color = objectInfo->Static->Color;
+			_stInstancedStaticMeshBuffer.StaticMeshes[0].Ambient = objectInfo->Room->AmbientLight;
+			_stInstancedStaticMeshBuffer.StaticMeshes[0].LightMode = (int)GetStaticRendererObject(objectInfo->Static->ObjectNumber).ObjectMeshes[0]->LightMode;
+			BindInstancedStaticLights(objectInfo->Static->LightsToDraw, 0);
+			UpdateInstancedStatics(1);
+		}
 
 		SetBlendMode(objectInfo->BlendMode);
 		SetAlphaTest(AlphaTestMode::None, ALPHA_TEST_THRESHOLD);
