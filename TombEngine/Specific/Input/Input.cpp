@@ -662,7 +662,7 @@ namespace TEN::Input
 		bool screenshotKey = KeyMap[SDL_SCANCODE_PRINTSCREEN] || (KeyMap[SDL_SCANCODE_F12] && !ctrlHeld);
 		if (screenshotKey && dbScreenshot)
 			g_Renderer.SaveScreenshot();
-		dbScreenshot = !screenshotKey;
+		dbScreenshot = !screenshotKey && !KeyMap[SDL_SCANCODE_F12]; // Not if Ctrl is released before F12.
 
 		// Toggle fullscreen.
 		static bool dbFullscreen = true;
