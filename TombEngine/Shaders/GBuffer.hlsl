@@ -87,8 +87,14 @@ PixelShaderInput VSRooms(VertexShaderInput input)
 // Unified VS for moveables and instanced statics. Items draw with instance_count=1 so
 // InstanceID==0 for them; statics use the actual InstanceID. The Skinned uniform branch
 // collapses at the draw-call boundary, no per-vertex divergence cost.
+#ifdef BATCHED
+PixelShaderInput VSObjects(VertexShaderInput input)
+{
+	uint InstanceID = GetBatchedObjectIndex(input.BoneIndex);
+#else
 PixelShaderInput VSObjects(VertexShaderInput input, uint InstanceID : SV_InstanceID)
 {
+#endif
 	PixelShaderInput output;
 
 	// 0 = Static (no bones), 1 = Rigid (single bone), 2 = Full blend, 3 = Classic blend.

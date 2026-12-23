@@ -624,13 +624,14 @@ namespace TEN::Renderer
 				continue;
 
 			// Collect lights.
-			auto lights = std::vector<RendererLight*>{};
-			auto cachedRoomLights = std::vector<RendererLightNode>{};
+			auto& lights = rendererStatic.LightsToDraw;
+			lights.clear();
 			if (rendererObj.ObjectMeshes.front()->LightMode != LightMode::Static)
 			{
 				if (rendererStatic.CacheLights || _invalidateCache)
 				{
 					// Collect all lights and return cached light for next frames.
+					auto cachedRoomLights = std::vector<RendererLightNode>{};
 					CollectLights(rendererStatic.Pose.Position.ToVector3(), ITEM_LIGHT_COLLECTION_RADIUS, rendererRoom.RoomNumber, NO_VALUE, false, false, &cachedRoomLights, &lights);
 					rendererStatic.CacheLights = false;
 					rendererStatic.CachedRoomLights = cachedRoomLights;
@@ -641,8 +642,6 @@ namespace TEN::Renderer
 					CollectLights(rendererStatic.Pose.Position.ToVector3(), ITEM_LIGHT_COLLECTION_RADIUS, rendererRoom.RoomNumber, NO_VALUE, false, true, &rendererStatic.CachedRoomLights, &lights);
 				}
 			}
-			rendererStatic.LightsToDraw = lights;
-
 			rendererRoom.StaticsToDraw.push_back(&rendererStatic);
 
 			if (renderView.SortedStaticsToDraw.find(rendererStatic.ObjectNumber) == renderView.SortedStaticsToDraw.end())

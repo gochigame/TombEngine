@@ -1744,6 +1744,7 @@ namespace TEN::Renderer
 			PrintDebugMessage("    Movables: %d", _numMoveablesDrawCalls);
 			PrintDebugMessage("    Statics: %d", _numStaticsDrawCalls);
 			PrintDebugMessage("    Instanced Statics: %d", _numInstancedStaticsDrawCalls);
+			PrintDebugMessage("    Static batching (F8): %s", _batchStatics ? "on" : "off");
 			PrintDebugMessage("    Sprites: %d", _numSpritesDrawCalls);
 			PrintDebugMessage("    Instanced Sprites: %d", _numInstancedSpritesDrawCalls);
 			PrintDebugMessage("TOTAL triangles: %d", _numTriangles);

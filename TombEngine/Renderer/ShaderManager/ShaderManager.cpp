@@ -133,6 +133,15 @@ namespace TEN::Renderer::Utils
 		Load(Shader::GBufferInstancedStatics, "GBuffer", "Objects", ShaderType::Vertex, {});
 	}
 
+	void ShaderManager::LoadBatchedShaders()
+	{
+		auto batched = std::map<std::string, std::string>{};
+		batched["BATCHED"] = "";
+
+		Load(Shader::BatchedStatics, "Objects", "", ShaderType::PixelAndVertex, batched);
+		Load(Shader::GBufferBatchedStatics, "GBuffer", "Objects", ShaderType::Vertex, batched);
+	}
+
 	void ShaderManager::LoadShaders(int width, int height, bool recompileAAShaders)
 	{
 		TENLog("Loading shaders...", LogLevel::Info);
@@ -149,6 +158,7 @@ namespace TEN::Renderer::Utils
 		LoadAAShaders(width, height, recompileAAShaders); 
 		LoadCommonShaders();
 		LoadPostprocessShaders();
+		LoadBatchedShaders();
 	}
 
 	void ShaderManager::Bind(Shader shader, bool forceNull)

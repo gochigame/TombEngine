@@ -24,4 +24,19 @@ cbuffer CBObjects : register(b3)
     Object   Objects[INSTANCED_STATIC_MESH_BUCKET_SIZE];
 };
 
+#ifdef BATCHED
+
+// Batched statics have all their objects in one buffer. Vertices carry the index in place of bones.
+StructuredBuffer<Object> BatchedObjects : register(t18);
+
+#define Objects BatchedObjects
+#define Skinned 0
+
+uint GetBatchedObjectIndex(uint4 boneIndex)
+{
+	return boneIndex.x | (boneIndex.y << 8) | (boneIndex.z << 16);
+}
+
+#endif
+
 #endif // CBOBJECTS_HLSLI

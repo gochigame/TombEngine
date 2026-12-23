@@ -344,6 +344,28 @@ namespace TEN::Renderer
 		// Special effects
 		RendererMirror* _currentMirror = nullptr;
 
+		// Static batching
+
+		struct StaticBatch
+		{
+			const RendererBucket* Bucket	 = nullptr;
+			std::vector<int>	  Indices	 = {};
+			int					  StartIndex = 0;
+		};
+
+		bool																	_batchStatics				= true;
+		bool																	_staticBatchesReady			= false;
+		std::vector<bool>														_staticIsBatched			= {}; // Key = static index.
+		std::vector<ObjectData>													_staticInstances			= {}; // Key = static index.
+		std::vector<int>														_materialClasses			= {}; // Key = material index, value = same for equal settings.
+		std::vector<std::array<Vector4, MaterialData::PropertyCount>>			_materialClassProperties	= {};
+		std::vector<StaticBatch>												_staticBatches				= {};
+		std::vector<int>														_staticBatchIndices			= {};
+		std::unique_ptr<IStructuredBuffer>										_staticInstancesBuffer		= nullptr;
+		int																		_staticInstancesBufferSize	= 0;
+		std::unique_ptr<IIndexBuffer>											_staticBatchIndexBuffer		= nullptr;
+		int																		_staticBatchIndexBufferSize = 0;
+
 		// Transparency
 
 		fast_vector<Vertex> _sortedPolygonsVertices;
@@ -508,6 +530,10 @@ namespace TEN::Renderer
         bool HasItemForPass(RendererItem& item, RendererObject& object, RendererPass rendererPass);
 		void SortAndPrepareSprites(RenderView& view);
 		void SortTransparentFaces(RenderView& view);
+		void ClassifyMaterials();
+		bool IsStaticBatched(int objectNumber);
+		void PrepareStaticBatches(RenderView& view);
+		void DrawStaticBatches(RendererPass rendererPass);
 		void CollectSortedBucket(RenderView& view, const RendererSortableObject& object, const Matrix* world, const Vector3& cameraPosition);
 		void CollectSortedSprite(RenderView& view, const RendererSortableObject& object, int distance);
 		void ResetItems();
@@ -797,6 +823,7 @@ namespace TEN::Renderer
 		std::string GetDefaultAdapterName();
 		std::string SaveScreenshot();
 		void PresentFrame();
+		void ToggleStaticBatches();
 		void CaptureVideoFrame();
 		const AdapterInfo& GetAdapterInfo() const;
 		void SaveOldState();

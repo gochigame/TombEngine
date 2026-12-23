@@ -2342,6 +2342,7 @@ namespace TEN::Renderer
 		_graphicsDevice->BindRenderTargets(gbuffer, _renderTarget->GetDepthTarget());
 
 		// Render G-Buffer pass.
+		PrepareStaticBatches(view);
 		DoRenderPass(RendererPass::GBuffer, view, true);
 
 		// Calculate ambient occlusion.
@@ -2433,6 +2434,8 @@ namespace TEN::Renderer
 
 			DrawDisplaySprites(view, true);
 		}
+
+		_staticBatchesReady = false;
 
 		time2 = std::chrono::high_resolution_clock::now();
 		_timeFrame = (std::chrono::duration_cast<ns>(time2 - time1)).count() / 1000000;
@@ -3131,7 +3134,7 @@ namespace TEN::Renderer
 
 				auto* refMesh = refStaticObj.ObjectMeshes[0];
 
-                if (!HasMeshForPass(*refMesh, rendererPass))
+                if (!HasMeshForPass(*refMesh, rendererPass) || IsStaticBatched(refStatic->ObjectNumber))
                     continue;
 
 				int staticsCount = (int)statics.size();
@@ -3210,6 +3213,8 @@ namespace TEN::Renderer
 					}
 				}
 			}
+
+			DrawStaticBatches(rendererPass);
 #endif
 		}
 		else

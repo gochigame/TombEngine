@@ -215,7 +215,8 @@ enum class TextureRegister
 	AnimatedFrames = 14, // StructuredBuffer<AnimatedFrameUV> for per-draw animated UVs.
 	DistortionMap = 15,
 	NearBlurMap = 16,
-	FarBlurMap = 17
+	FarBlurMap = 17,
+	StaticInstances = 18 // StructuredBuffer<Object> for batched statics.
 };
 
 enum class SamplerStateRegister
@@ -524,6 +525,9 @@ enum class Shader
 	GlowCombine,
 
 	VideoFrame,
+
+	BatchedStatics,
+	GBufferBatchedStatics,
 
 	Count
 };

@@ -700,6 +700,12 @@ namespace TEN::Input
 		if (KeyMap[SDL_SCANCODE_F9] && dbReloadShaders)
 			g_Renderer.ReloadShaders();
 		dbReloadShaders = !KeyMap[SDL_SCANCODE_F9];
+
+		// Toggle static batching.
+		static bool dbStaticBatches = true;
+		if (KeyMap[SDL_SCANCODE_F8] && dbStaticBatches)
+			g_Renderer.ToggleStaticBatches();
+		dbStaticBatches = !KeyMap[SDL_SCANCODE_F8];
 	}
 
 	static void UpdateRumble()

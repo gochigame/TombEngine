@@ -837,7 +837,13 @@ namespace TEN::Renderer
 			newStaticObj.Type = 1;
 			newStaticObj.Id = staticObj.ObjectNumber;
 
+			int firstVertex = lastVertex;
 			auto& mesh = *GetRendererMeshFromTrMesh(&newStaticObj, &g_Level.Meshes[staticObj.meshNumber], 0, false, false, &lastVertex, &lastIndex);
+
+			// Statics have no bones: field holds the static's index for batched drawing.
+			int staticIndex = (int)_staticObjects.size();
+			for (int i = firstVertex; i < lastVertex; i++)
+				_staticsVertices[i].BoneIndex = { (unsigned char)staticIndex, (unsigned char)(staticIndex >> 8), (unsigned char)(staticIndex >> 16), 0 };
 
 			newStaticObj.ObjectMeshes.push_back(&mesh);
 			_meshes.push_back(&mesh);

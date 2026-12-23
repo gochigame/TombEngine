@@ -31,7 +31,11 @@ struct PixelShaderInput
 	float3 Tangent: TANGENT;
 	float3 Binormal : BINORMAL;
 	float3 FaceNormal : TEXCOORD3;
+#ifdef BATCHED
+	nointerpolation uint InstanceID : OBJECTINDEX;
+#else
 	uint InstanceID : SV_InstanceID;
+#endif
 	uint Bone : BONE;
 };
 
@@ -45,8 +49,66 @@ Texture2D NormalTexture : register(t1);
 Texture2D AmbientMapFrontTexture : register(t7);
 Texture2D AmbientMapBackTexture : register(t8);
 
+#ifdef BATCHED
+// CombineLights reading lights from the structured buffer without copying all of them.
+float3 CombineBatchedLights(float3 ambient, float3 vertex, float3 tex, float3 pos, float3 normal, float sheen,
+	uint id, int numLights, float fogBulbsDensity, float3 emissive, float specular, float roughness)
+{
+	float3 diffuse = 0;
+	float3 shadow  = 0;
+	float3 spec    = 0;
+
+	int lightTypeMask = (numLights & ~LT_MASK);
+	numLights = numLights & LT_MASK;
+
+	for (int i = 0; i < numLights; i++)
+	{
+		if (lightTypeMask & LT_MASK_SUN)
+		{
+			float isSun = step(0.5f, float(Objects[id].Lights[i].Type == LT_SUN));
+			diffuse += isSun * ModulateColor(DoDirectionalLight(pos, normal, Objects[id].Lights[i]));
+			spec += isSun * ModulateColor(DoSpecularSun(normal, Objects[id].Lights[i], sheen, specular, roughness));
+		}
+
+		if (lightTypeMask & LT_MASK_POINT)
+		{
+			float isPoint = step(0.5f, float(Objects[id].Lights[i].Type == LT_POINT));
+			diffuse += isPoint * ModulateColor(DoPointLight(pos, normal, Objects[id].Lights[i]));
+			spec += isPoint * ModulateColor(DoSpecularPoint(pos, normal, Objects[id].Lights[i], sheen, specular, roughness));
+		}
+
+		if (lightTypeMask & LT_MASK_SPOT)
+		{
+			float isSpot = step(0.5f, float(Objects[id].Lights[i].Type == LT_SPOT));
+			diffuse += isSpot * ModulateColor(DoSpotLight(pos, normal, Objects[id].Lights[i]));
+			spec += isSpot * ModulateColor(DoSpecularSpot(pos, normal, Objects[id].Lights[i], sheen, specular, roughness));
+		}
+
+		if (lightTypeMask & LT_MASK_SHADOW)
+		{
+			float isShadow = step(0.5f, float(Objects[id].Lights[i].Type == LT_SHADOW));
+			shadow += isShadow * ModulateColor(DoShadowLight(pos, normal, Objects[id].Lights[i]));
+		}
+	}
+
+	shadow = saturate(shadow);
+	diffuse *= tex;
+
+	float3 ambTex = (ambient - shadow) * tex;
+	float3 combined = ambTex + diffuse + spec + emissive;
+
+	combined -= float3(fogBulbsDensity, fogBulbsDensity, fogBulbsDensity);
+	
+	return saturate(combined * vertex);
+}
+
+PixelShaderInput VS(VertexShaderInput input)
+{
+	uint InstanceID = GetBatchedObjectIndex(input.BoneIndex);
+#else
 PixelShaderInput VS(VertexShaderInput input, uint InstanceID : SV_InstanceID)
 {
+#endif
 	PixelShaderInput output;
 
 	// Branch is uniform across the draw call (Skinned is a CB scalar set per-draw), so the
@@ -138,14 +200,22 @@ PixelShaderOutput PS(PixelShaderInput input)
 	float3 ambient       = Objects[input.InstanceID].AmbientLight.xyz;
 
 	float3 color = (mode == 0) ?
+#ifdef BATCHED
+		CombineBatchedLights(
+#else
 		CombineLights(
+#endif
 			ModulateColor(ambient),
 			ModulateColor(input.Color.xyz * instanceColor),
 			tex.xyz,
 			input.WorldPosition,
 			normal,
 			input.Sheen,
+#ifdef BATCHED
+			input.InstanceID,
+#else
 			Objects[input.InstanceID].Lights,
+#endif
 			numLights,
 			input.FogBulbs.w,
 			emissive,
