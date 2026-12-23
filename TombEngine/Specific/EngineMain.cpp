@@ -17,6 +17,7 @@
 #include "Scripting/Internal/LanguageScript.h"
 #include "Scripting/Internal/ScriptSandbox.h"
 #include "Video/Video.h"
+#include "Video/VideoRecorder.h"
 
 using namespace TEN::Renderer;
 using namespace TEN::Input;
@@ -260,6 +261,7 @@ int main(int argc, char* argv[])
 	// Process command line arguments.
 	auto levelFile = std::string();
 	auto gameDir = std::string();
+	auto recordingSettings = std::string();
 	bool forceSandbox = false;
 
 	for (int i = 1; i < argc; ++i)
@@ -282,6 +284,10 @@ int main(int argc, char* argv[])
 		{
 			gameDir = argv[++i];
 		}
+		else if (ArgEquals(arg.c_str(), "record") && i + 1 < argc)
+		{
+			recordingSettings = argv[++i];
+		}
 		else if (ArgEquals(arg.c_str(), "sandbox"))
 		{
 			forceSandbox = true;
@@ -294,6 +300,9 @@ int main(int argc, char* argv[])
 	// Initialize logging as early as possible so any later failure is captured.
 	InitTENLog(GameDirectory);
 	g_Platform->InstallCrashHandler();
+
+	if (!recordingSettings.empty() && !g_VideoRecorder.ParseSettings(recordingSettings))
+		TENLog("Invalid video recording settings '" + recordingSettings + "', expected e.g. 1280x720@30.", LogLevel::Warning);
 
 	// Initialize SDL3.
 	if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_EVENTS))

@@ -98,6 +98,16 @@ namespace TEN::Renderer
 		std::unique_ptr<IRenderSurface2D> _distortionRenderTarget;
 		std::unique_ptr<IRenderSurface2D> _dofRenderTarget[3];
 		std::unique_ptr<IRenderSurface2D> _dumpScreenRenderTarget;
+
+		// Video recording
+
+		std::unique_ptr<IRenderSurface2D>	_videoSourceRenderTarget;
+		std::unique_ptr<IRenderSurface2D>	_videoFrameRenderTarget;
+		std::unique_ptr<IGpuReadbackBuffer> _videoReadbackBuffer;
+		std::optional<double>				_videoReadbackTime = std::nullopt;
+
+		// Render targets
+
 		std::unique_ptr<IRenderSurface2D> _renderTarget;
 		std::unique_ptr<IRenderSurface2D> _postProcessRenderTarget[2];
 		std::unique_ptr<IRenderSurface2D> _glowRenderTarget[2];
@@ -787,6 +797,8 @@ namespace TEN::Renderer
 		std::unique_ptr<ITexture2D> SetTextureOrDefault(std::string path);
 		std::string GetDefaultAdapterName();
 		std::string SaveScreenshot();
+		void PresentFrame();
+		void CaptureVideoFrame();
 		const AdapterInfo& GetAdapterInfo() const;
 		void SaveOldState();
 

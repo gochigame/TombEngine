@@ -2726,7 +2726,7 @@ namespace TEN::Renderer
 		ClearScene();
 
 		_graphicsDevice->ClearState();
-		_graphicsDevice->Present();
+		PresentFrame();
 	}
 
 	void Renderer::DumpGameScene(SceneRenderMode renderMode, float blur)
@@ -3773,7 +3773,7 @@ namespace TEN::Renderer
 		RenderScene(_backBuffer.get(), _gameCamera);
 
 		_graphicsDevice->ClearState();
-		_graphicsDevice->Present(); // 1 0
+		PresentFrame(); // 1 0
 	}
 
 	void Renderer::DrawMesh(RendererItem* itemToDraw, RendererMesh* mesh, RendererObjectType type, int boneIndex, bool skinned, RenderView& view, RendererPass rendererPass)

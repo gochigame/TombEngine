@@ -523,6 +523,8 @@ enum class Shader
 	Downscale,
 	GlowCombine,
 
+	VideoFrame,
+
 	Count
 };
 

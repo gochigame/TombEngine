@@ -71,6 +71,7 @@
 #include "Specific/Input/Input.h"
 #include "Specific/level.h"
 #include "Specific/Video/Video.h"
+#include "Specific/Video/VideoRecorder.h"
 
 using namespace std::chrono;
 using namespace TEN::Effects;
@@ -509,6 +510,7 @@ int GetRandomDraw()
 
 void DeInitialize()
 {
+	g_VideoRecorder.DeInitialize();
 	g_VideoPlayer.DeInitialize();
 	Sound_DeInit();
 	DeinitializeInput();

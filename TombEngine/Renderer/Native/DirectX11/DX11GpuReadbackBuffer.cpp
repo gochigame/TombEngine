@@ -31,6 +31,7 @@ namespace TEN::Renderer::Native::DirectX11
 	{
 		_device = device;
 		_context = context;
+		_height = height;
 		_byteSize = width * height * BytesPerPixel(format);
 
 		D3D11_TEXTURE2D_DESC desc = {};
@@ -88,7 +89,11 @@ namespace TEN::Renderer::Native::DirectX11
 		if (FAILED(hr))
 			return false;
 
-		memcpy(outBytes, mapped.pData, byteCount);
+		// Rows may be padded.
+		int rowSize = _byteSize / _height;
+		for (int y = 0; y < _height; y++)
+			memcpy((char*)outBytes + (y * rowSize), (const char*)mapped.pData + (y * mapped.RowPitch), rowSize);
+
 		_context->Unmap(slot, 0);
 		return true;
 	}

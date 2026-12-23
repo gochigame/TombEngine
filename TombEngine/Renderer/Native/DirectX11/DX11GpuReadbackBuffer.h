@@ -17,6 +17,7 @@ namespace TEN::Renderer::Native::DirectX11
 		ComPtr<ID3D11Device>        _device;
 		ComPtr<ID3D11DeviceContext> _context;
 		ComPtr<ID3D11Texture2D>     _stagingTextures[2];
+		int                         _height       = 0;
 		int                         _byteSize     = 0;
 		int                         _writeIndex   = 0;
 		int                         _submitCount  = 0;

@@ -13,6 +13,9 @@ TombEngine releases are located in this repository (alongside with Tomb Editor):
   * Engine types can't be modified. Lists returned by the engine can't be resized, and elements of `Level.objects` are copies: assign a new table instead.
   * The game stops if a script causes an invalid memory access which is detected by the engine.
 
+* Added video recording. Ctrl+F12 starts and stops it, and uncompressed MKV files with sound are saved to the `Recordings` directory.
+  * Maximum size and frame rate are set by the `-record 1280x720@30` command line argument (this is also the default).
+
 ### Bug fixes
 
 * Fixed buffer overflows with long item names and custom format strings in inventory and savegame menus.

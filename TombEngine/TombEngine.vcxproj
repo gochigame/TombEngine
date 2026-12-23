@@ -1057,7 +1057,9 @@ if not exist "%ScriptsDir%\Strings.lua" xcopy /Y "$(SolutionDir)Scripts\Strings.
     <ClInclude Include="Specific\Structures\MaterialData.h" />
     <ClInclude Include="Specific\Structures\SpatialHash.h" />
     <ClInclude Include="Specific\trutils.h" />
+    <ClInclude Include="Specific\Video\MatroskaWriter.h" />
     <ClInclude Include="Specific\Video\Video.h" />
+    <ClInclude Include="Specific\Video\VideoRecorder.h" />
     <ClInclude Include="Specific\EngineMain.h" />
     <ClInclude Include="framework.h" />
     <ClInclude Include="resource.h" />
@@ -1550,7 +1552,9 @@ if not exist "%ScriptsDir%\Strings.lua" xcopy /Y "$(SolutionDir)Scripts\Strings.
     <ClCompile Include="Specific\Structures\MaterialData.cpp" />
     <ClCompile Include="Specific\Structures\SpatialHash.cpp" />
     <ClCompile Include="Specific\trutils.cpp" />
+    <ClCompile Include="Specific\Video\MatroskaWriter.cpp" />
     <ClCompile Include="Specific\Video\Video.cpp" />
+    <ClCompile Include="Specific\Video\VideoRecorder.cpp" />
     <ClCompile Include="Specific\EngineMain.cpp" />
   </ItemGroup>
   <ItemGroup>

@@ -27,6 +27,7 @@
 #include "Specific/configuration.h"
 #include "Specific/level.h"
 #include "Specific/trutils.h"
+#include "Specific/Video/VideoRecorder.h"
 
 using namespace TEN::Animation;
 using namespace TEN::Collision::Sphere;
@@ -797,6 +798,95 @@ namespace TEN::Renderer
 			TENLog(fmt::format("Saved screenshot to '{}'.", screenPath), LogLevel::Info);
 			return std::string(buffer);
 		}
+	}
+
+	void Renderer::PresentFrame()
+	{
+		CaptureVideoFrame();
+		_graphicsDevice->Present();
+	}
+
+	void Renderer::CaptureVideoFrame()
+	{
+		auto screenSize = Vector2i(_graphicsDevice->GetScreenWidth(), _graphicsDevice->GetScreenHeight());
+		auto time = TEN::Video::g_VideoRecorder.BeginFrame(screenSize);
+
+		if (!TEN::Video::g_VideoRecorder.IsRecording())
+		{
+			_videoSourceRenderTarget = nullptr;
+			_videoFrameRenderTarget = nullptr;
+			_videoReadbackBuffer = nullptr;
+			_videoReadbackTime = std::nullopt;
+			return;
+		}
+
+		if (!time.has_value())
+			return;
+
+		// Frame texture holds all bytes of an I420 frame: full size Y plane, then half size U and V planes.
+		auto frameSize = TEN::Video::g_VideoRecorder.GetFrameSize();
+		int textureHeight = frameSize.y * 3 / 2;
+
+		if (_videoReadbackBuffer == nullptr)
+		{
+			_videoSourceRenderTarget = _graphicsDevice->CreateRenderSurface2D(screenSize.x, screenSize.y, SurfaceFormat::SF_RGBA8_Unorm, false, DepthFormat::None);
+			_videoFrameRenderTarget = _graphicsDevice->CreateRenderSurface2D(frameSize.x, textureHeight, SurfaceFormat::SF_R8_Unorm, false, DepthFormat::None);
+			_videoReadbackBuffer = _graphicsDevice->CreateGpuReadbackBuffer(frameSize.x, textureHeight, SurfaceFormat::SF_R8_Unorm);
+		}
+
+		// Back buffer can't be bound as a texture.
+		_graphicsDevice->CopyTextureResource(_backBuffer->GetRenderTarget(), _videoSourceRenderTarget->GetRenderTarget());
+
+		// Scale and convert to I420.
+		_doingFullscreenPass = true;
+
+		SetBlendMode(BlendMode::Opaque, true);
+		SetCullMode(CullMode::CounterClockwise, true);
+		SetDepthState(DepthState::Write, true);
+
+		auto viewport = RendererViewport{ 0, 0, frameSize.x, textureHeight, 0.0f, 1.0f };
+		_graphicsDevice->SetViewport(viewport);
+		_graphicsDevice->SetScissor(viewport);
+		_graphicsDevice->BindSamplers(false);
+
+		auto prevViewportSize = _stPostProcessBuffer.ViewportSize;
+		_stPostProcessBuffer.ViewportSize = frameSize;
+		UpdateConstantBuffer(&_stPostProcessBuffer, _cbPostProcessBuffer.get());
+		BindConstantBuffer(ShaderStage::PixelShader, ConstantBufferRegister::PostProcess, _cbPostProcessBuffer.get());
+
+		_shaders.Bind(Shader::PostProcess);
+		_shaders.Bind(Shader::VideoFrame);
+
+		_graphicsDevice->SetPrimitiveType(PrimitiveType::TriangleList);
+		_graphicsDevice->SetInputLayout(_fullScreenVertexInputLayout.get());
+		_graphicsDevice->BindVertexBuffer(_fullscreenTriangleVertexBuffer.get());
+
+		_graphicsDevice->BindRenderTarget(_videoFrameRenderTarget->GetRenderTarget(), nullptr);
+		BindRenderTargetAsTexture(TextureRegister::ColorMap, _videoSourceRenderTarget->GetRenderTarget(), SamplerStateRegister::LinearClamp);
+		DrawTriangles(3, 0);
+
+		// Restore state which menus keep between frames.
+		_stPostProcessBuffer.ViewportSize = prevViewportSize;
+		UpdateConstantBuffer(&_stPostProcessBuffer, _cbPostProcessBuffer.get());
+
+		_graphicsDevice->BindRenderTarget(_backBuffer->GetRenderTarget(), _backBuffer->GetDepthTarget());
+		_graphicsDevice->SetViewport(_viewport);
+		_graphicsDevice->SetScissor(_viewport);
+		_graphicsDevice->BindSamplers(g_GameFlow->IsPointFilterEnabled());
+
+		_doingFullscreenPass = false;
+
+		// Read back previous frame, so that CPU never waits for the current one.
+		_videoReadbackBuffer->SubmitCopy(_videoFrameRenderTarget->GetRenderTarget());
+
+		if (_videoReadbackTime.has_value())
+		{
+			auto data = TEN::Video::g_VideoRecorder.GetFrameBuffer();
+			if (_videoReadbackBuffer->TryRead(data.data(), (int)data.size()))
+				TEN::Video::g_VideoRecorder.AddFrame(std::move(data), *_videoReadbackTime);
+		}
+
+		_videoReadbackTime = time;
 	}
 
 	std::optional<Vector2> Renderer::ProjectDisplayItemPointToScreen(const Vector3& worldPos) const

@@ -394,3 +394,48 @@ float4 PSGlowCombine(PixelShaderInput input) : SV_Target
 
     return float4(outc, 1);
 }
+
+// Scales the screen and converts it to I420 (BT.709, limited range) for video recording. Render target has 8 bits per
+// pixel and holds the planes one after another, in the same order as in memory. ViewportSize is the size of the video.
+float4 PSVideoFrame(PixelShaderInput input) : SV_Target
+{
+    uint2 pixel = (uint2)input.Position.xy;
+    uint2 planeSize = ViewportSize;
+    uint plane = 0;
+
+    if (pixel.y >= ViewportSize.y)
+    {
+        planeSize = ViewportSize / 2;
+
+        uint planeLength = planeSize.x * planeSize.y;
+        uint index = (pixel.y - ViewportSize.y) * ViewportSize.x + pixel.x;
+
+        plane = 1 + index / planeLength;
+        index %= planeLength;
+        pixel = uint2(index % planeSize.x, index / planeSize.x);
+    }
+
+    float2 sourceSize;
+    ColorTexture.GetDimensions(sourceSize.x, sourceSize.y);
+
+    // 4 bilinear samples average up to 4x4 source pixels.
+    float2 offset = float2(sourceSize.x > planeSize.x ? 0.25f : 0.0f, sourceSize.y > planeSize.y ? 0.25f : 0.0f);
+    float2 center = (float2)pixel + 0.5f;
+
+    float3 color = 0.0f;
+    color += ColorTexture.SampleLevel(LinearClampSampler, (center + offset * float2(-1.0f, -1.0f)) / (float2)planeSize, 0).rgb;
+    color += ColorTexture.SampleLevel(LinearClampSampler, (center + offset * float2( 1.0f, -1.0f)) / (float2)planeSize, 0).rgb;
+    color += ColorTexture.SampleLevel(LinearClampSampler, (center + offset * float2(-1.0f,  1.0f)) / (float2)planeSize, 0).rgb;
+    color += ColorTexture.SampleLevel(LinearClampSampler, (center + offset * float2( 1.0f,  1.0f)) / (float2)planeSize, 0).rgb;
+    color *= 0.25f;
+
+    float luma = dot(color, float3(0.2126f, 0.7152f, 0.0722f));
+
+    float value = 16.0f + 219.0f * luma;
+    if (plane == 1)
+        value = 128.0f + 224.0f * (color.b - luma) / 1.8556f;
+    else if (plane == 2)
+        value = 128.0f + 224.0f * (color.r - luma) / 1.5748f;
+
+    return float4(value / 255.0f, 0.0f, 0.0f, 1.0f);
+}

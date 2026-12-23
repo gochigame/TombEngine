@@ -1311,7 +1311,7 @@ namespace TEN::Renderer
 			DrawFullScreenImage(texture.get(), Smoothstep(currentFade), _backBuffer->GetRenderTarget(), _backBuffer->GetDepthTarget());
 			Synchronize();
 
-			_graphicsDevice->Present();
+			PresentFrame();
 			_graphicsDevice->ClearDepthStencil(_backBuffer->GetDepthTarget(), DepthStencilClearFlags::DepthAndStencil, 1.0f, 0);
 		}
 	}
@@ -1558,7 +1558,7 @@ namespace TEN::Renderer
 		ClearScene();
 
 		_graphicsDevice->ClearState();
-		_graphicsDevice->Present();
+		PresentFrame();
 	}
 
 	void Renderer::RenderLoadingScreen(float percentage)
@@ -1593,7 +1593,7 @@ namespace TEN::Renderer
 			if (ScreenFadeCurrent && percentage > 0.0f && percentage < 100.0f)
 				DrawLoadingBar(percentage);
 
-			_graphicsDevice->Present();
+			PresentFrame();
 			_graphicsDevice->ClearState();
 
 			Synchronize();
@@ -1625,7 +1625,7 @@ namespace TEN::Renderer
 
 		RenderInventoryScene(_backBuffer.get(), _dumpScreenRenderTarget->GetRenderTarget(), 0.5f);
 
-		_graphicsDevice->Present();
+		PresentFrame();
 	}
 
 	void Renderer::RenderTitle(float interpFactor)
@@ -1638,7 +1638,7 @@ namespace TEN::Renderer
 
 		RenderInventoryScene(_backBuffer.get(), _dumpScreenRenderTarget->GetRenderTarget(), 1.0f);
 		
-		_graphicsDevice->Present();
+		PresentFrame();
 	}
 
 	void Renderer::UpdateDumpScreenRenderTarget()

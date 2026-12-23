@@ -13,6 +13,7 @@
 #include "Specific/clock.h"
 #include "Specific/EngineMain.h"
 #include "Specific/trutils.h"
+#include "Specific/Video/VideoRecorder.h"
 
 using namespace TEN::Gui;
 using namespace TEN::Math;
@@ -648,9 +649,17 @@ namespace TEN::Input
 
 	static void HandleHotkeyActions()
 	{
+		// Start or stop video recording.
+		static bool dbRecording = true;
+		bool ctrlHeld = KeyMap[SDL_SCANCODE_LCTRL] || KeyMap[SDL_SCANCODE_RCTRL];
+		bool recordingKey = ctrlHeld && KeyMap[SDL_SCANCODE_F12];
+		if (recordingKey && dbRecording)
+			TEN::Video::g_VideoRecorder.Toggle(g_Renderer.GetScreenResolution());
+		dbRecording = !recordingKey;
+
 		// Save screenshot.
 		static bool dbScreenshot = true;
-		bool screenshotKey = KeyMap[SDL_SCANCODE_PRINTSCREEN] || KeyMap[SDL_SCANCODE_F12];
+		bool screenshotKey = KeyMap[SDL_SCANCODE_PRINTSCREEN] || (KeyMap[SDL_SCANCODE_F12] && !ctrlHeld);
 		if (screenshotKey && dbScreenshot)
 			g_Renderer.SaveScreenshot();
 		dbScreenshot = !screenshotKey;
