@@ -376,6 +376,7 @@ namespace TEN::Collision::Los
 
 				// Skip rooms without space.
 				bool isFloor = (closestTri->Normal.y < 0.0f);
+				int skippedRoomCount = 0;
 				while (portalRoomNumber != NO_VALUE)
 				{
 					const auto& sector = GetFloor(portalRoomNumber, probePos.x, probePos.z);
@@ -386,7 +387,9 @@ namespace TEN::Collision::Los
 					if (floorHeight == NO_HEIGHT || (floorHeight - ceilingHeight) > SPACE_THRESHOLD)
 						break;
 
-					portalRoomNumber = sector.GetSurfaceTriangle(probePos.x, probePos.z, isFloor).PortalRoomNumber;
+					// FAILSAFE: Prevent infinite loop if portals of rooms without space form a ring.
+					bool isRing = (++skippedRoomCount > (int)g_Level.Rooms.size());
+					portalRoomNumber = isRing ? NO_VALUE : sector.GetSurfaceTriangle(probePos.x, probePos.z, isFloor).PortalRoomNumber;
 				}
 
 				// Clip triangle of next room coinciding with portal, as ray may start behind it due to float precision loss.
