@@ -953,7 +953,7 @@ static bool TestSolidShiftWallEmbed(ItemInfo* item, CollisionInfo* coll)
 			testPointColl.GetCeilingHeight() >= item->Pose.Position.y);
 }
 
-static bool ShiftFromSolidBounds(ItemInfo* item, const GameBoundingBox& box, const Pose& pose, CollisionInfo* coll, int tolerance = 0);
+static bool ShiftFromSolidBounds(ItemInfo* item, const GameBoundingBox& box, const Pose& pose, CollisionInfo* coll, int tolerance = 0, bool testOnly = false);
 
 // Combines shifts out of several solid statics, as a shift out of one of them may lead into another.
 static void CombineSolidShifts(ItemInfo* item, std::vector<const StaticMesh*>& solids, CollisionInfo* coll)
@@ -1018,14 +1018,15 @@ static void CombineSolidShifts(ItemInfo* item, std::vector<const StaticMesh*>& s
 
 	auto isFree = [&](const CollisionInfo& result, int ignoredIndex = NO_VALUE)
 	{
-		for (int i = 0; i < count; i++)
-		{
-			auto test = result;
-			if (i != ignoredIndex && shift(i, test, TOLERANCE))
-				return false;
-		}
+		item->Pose.Position.x = origin.x + result.Shift.Position.x;
+		item->Pose.Position.z = origin.z + result.Shift.Position.z;
 
-		return true;
+		bool isHit = false;
+		for (int i = 0; i < count && !isHit; i++)
+			isHit = (i != ignoredIndex && ShiftFromSolidBounds(item, GetBoundsAccurate(*solids[i], false), solids[i]->Pose, coll, TOLERANCE, true));
+
+		item->Pose.Position = origin;
+		return !isHit;
 	};
 
 	auto start = *coll;
@@ -1160,7 +1161,9 @@ void CollideSolidStatics(ItemInfo* item, CollisionInfo* coll)
 				if (CollideSolidBounds(item, GetBoundsAccurate(mesh, false), mesh.Pose, coll))
 					coll->HitStatic = true;
 
-				solids.push_back(&mesh);
+				// Null bounds don't collide.
+				if (GetBoundsAccurate(mesh, false).GetExtents().Length() > COLLIDABLE_BOUNDS_THRESHOLD)
+					solids.push_back(&mesh);
 			}
 		}
 	}
@@ -1292,7 +1295,7 @@ bool CollideSolidBounds(ItemInfo* item, const GameBoundingBox& box, const Pose& 
 }
 
 // Calculates horizontal shift out of solid bounds. Bounds entered no deeper than tolerance are ignored.
-static bool ShiftFromSolidBounds(ItemInfo* item, const GameBoundingBox& box, const Pose& pose, CollisionInfo* coll, int tolerance)
+static bool ShiftFromSolidBounds(ItemInfo* item, const GameBoundingBox& box, const Pose& pose, CollisionInfo* coll, int tolerance, bool testOnly)
 {
 	auto collBox = GetSolidCollisionBox(item, coll);
 	if (!box.ToBoundingOrientedBox(pose).Intersects(collBox.ToBoundingOrientedBox(Pose(item->Pose.Position))))
@@ -1331,6 +1334,9 @@ static bool ShiftFromSolidBounds(ItemInfo* item, const GameBoundingBox& box, con
 	{
 		return false;
 	}
+
+	if (testOnly)
+		return true;
 
 	// Calculate shifts.
 
