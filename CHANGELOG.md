@@ -19,6 +19,7 @@ TombEngine releases are located in this repository (alongside with Tomb Editor):
 ### Bug fixes
 
 * Fixed freeze in levels with rings of portals or many branching portals.
+* Fixed collision with several overlapping or adjoining solid statics, where only the last one was heeded and the player could be pushed through or thrown over the others.
 * Statics whose mesh appears once in the view are drawn together. In debug mode, F8 toggles this.
 * Fixed buffer overflows with long item names and custom format strings in inventory and savegame menus.
 

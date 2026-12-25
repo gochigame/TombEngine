@@ -915,10 +915,225 @@ void CollideBridgeItems(ItemInfo& item, CollisionInfo& coll, PointCollisionData&
 	coll.LastBridgeItemNumber = pointColl.GetFloorBridgeItemNumber();
 }
 
+static GameBoundingBox GetSolidCollisionBox(ItemInfo* item, CollisionInfo* coll)
+{
+	// Calculate horizontal item collision bounds according to radius.
+	GameBoundingBox collBox;
+	collBox.X1 = -coll->Setup.Radius;
+	collBox.X2 = coll->Setup.Radius;
+	collBox.Z1 = -coll->Setup.Radius;
+	collBox.Z2 = coll->Setup.Radius;
+
+	// Calculate vertical item collision bounds according to either height (land mode) or precise bounds (water mode).
+	// Water mode needs special processing because height calculation in original engines is inconsistent in such cases.
+	if (TestEnvironment(ENV_FLAG_WATER, item))
+	{
+		auto itemBox = GameBoundingBox(item);
+		collBox.Y1 = itemBox.Y1;
+		collBox.Y2 = itemBox.Y2;
+	}
+	else
+	{
+		collBox.Y1 = -coll->Setup.Height;
+		collBox.Y2 = 0;
+	}
+
+	return collBox;
+}
+
+// Tests if shift embeds item into a wall.
+static bool TestSolidShiftWallEmbed(ItemInfo* item, CollisionInfo* coll)
+{
+	auto testPoint = item->Pose.Position + coll->Shift.Position;
+	auto testPointColl = GetPointCollision(testPoint, item->RoomNumber);
+
+	return (testPointColl.GetFloorHeight() == NO_HEIGHT ||
+			testPointColl.GetFloorHeight() <= item->Pose.Position.y + coll->Setup.UpperFloorBound ||
+			testPointColl.GetFloorHeight() - testPointColl.GetCeilingHeight() <= coll->Setup.Height ||
+			testPointColl.GetCeilingHeight() >= item->Pose.Position.y);
+}
+
+static bool ShiftFromSolidBounds(ItemInfo* item, const GameBoundingBox& box, const Pose& pose, CollisionInfo* coll, int tolerance = 0);
+
+// Combines shifts out of several solid statics, as a shift out of one of them may lead into another.
+static void CombineSolidShifts(ItemInfo* item, std::vector<const StaticMesh*>& solids, CollisionInfo* coll)
+{
+	constexpr auto ROUND_COUNT_MAX	 = 4;
+	constexpr auto TOLERANCE		 = 2;
+	constexpr auto EXIT_DISTANCE_MAX = BLOCK(1);
+	constexpr auto EXIT_STEP		 = BLOCK(1 / 32.0f);
+	constexpr auto EXIT_ANGLE_COUNT	 = 16;
+
+	auto origin = item->Pose.Position;
+
+	// Keep only statics which can be reached by a shift.
+	auto reachBox = GetSolidCollisionBox(item, coll);
+	reachBox.X1 -= EXIT_DISTANCE_MAX;
+	reachBox.X2 += EXIT_DISTANCE_MAX;
+	reachBox.Z1 -= EXIT_DISTANCE_MAX;
+	reachBox.Z2 += EXIT_DISTANCE_MAX;
+
+	auto reachBounds = reachBox.ToBoundingOrientedBox(Pose(origin));
+	auto isOutOfReach = [&](const StaticMesh* mesh)
+	{
+		return !GetBoundsAccurate(*mesh, false).ToBoundingOrientedBox(mesh->Pose).Intersects(reachBounds);
+	};
+	solids.erase(std::remove_if(solids.begin(), solids.end(), isOutOfReach), solids.end());
+
+	int count = (int)solids.size();
+	if (count < 2)
+		return;
+
+	// Shift out of a static and add the result to previous shifts. Returns false if static is not hit.
+	auto shift = [&](int index, CollisionInfo& result, int tolerance)
+	{
+		const auto& mesh = *solids[index];
+
+		auto next = result;
+		next.HitTallObject = false;
+
+		item->Pose.Position.x = origin.x + result.Shift.Position.x;
+		item->Pose.Position.z = origin.z + result.Shift.Position.z;
+		bool isHit = ShiftFromSolidBounds(item, GetBoundsAccurate(mesh, false), mesh.Pose, &next, tolerance);
+		item->Pose.Position = origin;
+
+		if (!isHit)
+			return false;
+
+		result.Shift.Position.x += next.Shift.Position.x;
+		result.Shift.Position.z += next.Shift.Position.z;
+		result.HitTallObject |= next.HitTallObject;
+
+		// Front collision has priority over sides. Item wedged from both sides can't go on either.
+		bool isWedged = (result.CollisionType == CollisionType::Left && next.CollisionType == CollisionType::Right) ||
+						(result.CollisionType == CollisionType::Right && next.CollisionType == CollisionType::Left);
+
+		if (isWedged)
+			result.CollisionType = CollisionType::Front;
+		else if (result.CollisionType != CollisionType::Front)
+			result.CollisionType = next.CollisionType;
+
+		return true;
+	};
+
+	auto isFree = [&](const CollisionInfo& result, int ignoredIndex = NO_VALUE)
+	{
+		for (int i = 0; i < count; i++)
+		{
+			auto test = result;
+			if (i != ignoredIndex && shift(i, test, TOLERANCE))
+				return false;
+		}
+
+		return true;
+	};
+
+	auto start = *coll;
+	start.Shift.Position.x = 0;
+	start.Shift.Position.z = 0;
+	start.CollisionType = CollisionType::None;
+	start.HitTallObject = false;
+
+	auto best = start;
+	auto minDistance = FLT_MAX;
+	int hitCount = 0;
+	int hitIndex = NO_VALUE;
+	bool isTall = false;
+
+	// Begin with each static which is hit, shift out of all others in turn, and use the smallest shift which leads out of all.
+	for (int i = 0; i < count; i++)
+	{
+		auto result = start;
+		if (!shift(i, result, 0))
+			continue;
+
+		hitCount++;
+		hitIndex = i;
+
+		bool isHit = true;
+		for (int j = 0; j < ROUND_COUNT_MAX && isHit; j++)
+		{
+			isHit = false;
+			for (int k = 1; k <= count; k++)
+				isHit |= shift((i + k) % count, result, TOLERANCE);
+		}
+
+		isTall |= result.HitTallObject;
+
+		auto distance = Vector2(result.Shift.Position.x, result.Shift.Position.z).Length();
+		if (!isHit && distance < minDistance && !TestSolidShiftWallEmbed(item, &result))
+		{
+			best = result;
+			minDistance = distance;
+		}
+	}
+
+	// Existing shift is sufficient if only one static is hit and shift doesn't lead into another.
+	if (hitCount == 0 || (hitCount == 1 && isFree(*coll, hitIndex)))
+		return;
+
+	auto prev = start;
+	prev.Shift.Position.x = coll->Setup.PrevPosition.x - origin.x;
+	prev.Shift.Position.z = coll->Setup.PrevPosition.z - origin.z;
+	prev.CollisionType = CollisionType::Front;
+	prev.HitTallObject = isTall;
+
+	// If previous position is embedded as well (e.g. after landing on statics), search for the nearest exit, backwards first.
+	if (!isFree(prev))
+	{
+		for (auto distance = EXIT_STEP; distance <= EXIT_DISTANCE_MAX && distance < minDistance; distance += EXIT_STEP)
+		{
+			for (int i = 0; i < EXIT_ANGLE_COUNT; i++)
+			{
+				short angle = coll->Setup.ForwardAngle + ANGLE(180.0f) + (ANGLE(360.0f / EXIT_ANGLE_COUNT) * i);
+
+				auto result = prev;
+				result.Shift.Position.x = distance * phd_sin(angle);
+				result.Shift.Position.z = distance * phd_cos(angle);
+
+				if (isFree(result) && !TestSolidShiftWallEmbed(item, &result))
+				{
+					best = result;
+					minDistance = distance;
+					break;
+				}
+			}
+		}
+
+		// Leave in several steps if exit is far away.
+		if (minDistance != FLT_MAX && minDistance > coll->Setup.Radius)
+		{
+			auto step = best;
+			step.Shift.Position.x *= coll->Setup.Radius / minDistance;
+			step.Shift.Position.z *= coll->Setup.Radius / minDistance;
+
+			if (!TestSolidShiftWallEmbed(item, &step))
+				best = step;
+		}
+	}
+
+	// Return to previous position if it is free and shift is too large.
+	else if (minDistance > coll->Setup.Radius &&
+			 minDistance > Vector2(prev.Shift.Position.x, prev.Shift.Position.z).Length())
+	{
+		best = prev;
+	}
+
+	// Return to previous position if there is no way out.
+	if (minDistance == FLT_MAX)
+		best = prev;
+
+	coll->Shift = best.Shift;
+	coll->CollisionType = best.CollisionType;
+	coll->HitTallObject = best.HitTallObject;
+}
+
 void CollideSolidStatics(ItemInfo* item, CollisionInfo* coll)
 {
 	coll->HitStatic = false;
 	coll->HitTallObject = false;
+
+	auto solids = std::vector<const StaticMesh*>{};
 
 	for (auto i : g_Level.Rooms[item->RoomNumber].NeighborRoomNumbers)
 	{
@@ -944,9 +1159,14 @@ void CollideSolidStatics(ItemInfo* item, CollisionInfo* coll)
 			{
 				if (CollideSolidBounds(item, GetBoundsAccurate(mesh, false), mesh.Pose, coll))
 					coll->HitStatic = true;
+
+				solids.push_back(&mesh);
 			}
 		}
 	}
+
+	if (coll->HitStatic)
+		CombineSolidShifts(item, solids, coll);
 }
 
 bool CollideSolidBounds(ItemInfo* item, const GameBoundingBox& box, const Pose& pose, CollisionInfo* coll)
@@ -977,25 +1197,7 @@ bool CollideSolidBounds(ItemInfo* item, const GameBoundingBox& box, const Pose& 
 	// Draw static bounds.
 	DrawDebugBox(staticBounds, Vector4(1, 0.3f, 0, 1), RendererDebugPage::CollisionStats);
 
-	// Calculate horizontal item collision bounds according to radius.
-	GameBoundingBox collBox;
-	collBox.X1 = -coll->Setup.Radius;
-	collBox.X2 = coll->Setup.Radius;
-	collBox.Z1 = -coll->Setup.Radius;
-	collBox.Z2 = coll->Setup.Radius;
-
-	// Calculate vertical item collision bounds according to either height (land mode) or precise bounds (water mode).
-	// Water mode needs special processing because height calculation in original engines is inconsistent in such cases.
-	if (TestEnvironment(ENV_FLAG_WATER, item))
-	{
-		collBox.Y1 = itemBBox.Y1;
-		collBox.Y2 = itemBBox.Y2;
-	}
-	else
-	{
-		collBox.Y1 = -coll->Setup.Height;
-		collBox.Y2 = 0;
-	}
+	auto collBox = GetSolidCollisionBox(item, coll);
 
 	// Get and test DX item collision bounds.
 	auto collBounds = collBox.ToBoundingOrientedBox(Pose(item->Pose.Position));
@@ -1085,9 +1287,16 @@ bool CollideSolidBounds(ItemInfo* item, const GameBoundingBox& box, const Pose& 
 	if (!intersects)
 		return false;
 
-	// Check if bounds still collide after top/bottom position correction.
-	if (!staticBounds.Intersects(collBox.ToBoundingOrientedBox(Pose(item->Pose.Position))))
-		return result;
+	// Shift item horizontally if bounds still collide after top/bottom position correction.
+	return (ShiftFromSolidBounds(item, box, pose, coll) || result);
+}
+
+// Calculates horizontal shift out of solid bounds. Bounds entered no deeper than tolerance are ignored.
+static bool ShiftFromSolidBounds(ItemInfo* item, const GameBoundingBox& box, const Pose& pose, CollisionInfo* coll, int tolerance)
+{
+	auto collBox = GetSolidCollisionBox(item, coll);
+	if (!box.ToBoundingOrientedBox(pose).Intersects(collBox.ToBoundingOrientedBox(Pose(item->Pose.Position))))
+		return false;
 
 	// Determine identity orientation/distance.
 	auto distance = (item->Pose.Position - pose.Position).ToVector3();
@@ -1116,11 +1325,11 @@ bool CollideSolidBounds(ItemInfo* item, const GameBoundingBox& box, const Pose& 
 	auto inZMax = z + collBox.Z2;
 
 	// Don't calculate shifts if not in bounds.
-	if (inXMax <= xMin || inXMin >= xMax ||
+	if (inXMax <= (xMin + tolerance) || inXMin >= (xMax - tolerance) ||
 		inYMax <= yMin || inYMin >= yMax ||
-		inZMax <= zMin || inZMin >= zMax)
+		inZMax <= (zMin + tolerance) || inZMin >= (zMax - tolerance))
 	{
-		return result;
+		return false;
 	}
 
 	// Calculate shifts.
@@ -1257,18 +1466,10 @@ bool CollideSolidBounds(ItemInfo* item, const GameBoundingBox& box, const Pose& 
 		coll->Shift.Position.z = (round((distance.x * sinY) + (distance.z * cosY)) + pose.Position.z) - item->Pose.Position.z;
 
 		// Check if final shift position embeds player into a wall, and if it does, retest with another direction.
-		auto testPoint = item->Pose.Position + coll->Shift.Position;
-		auto testPointColl = GetPointCollision(testPoint, item->RoomNumber);
-
-		if (testPointColl.GetFloorHeight() == NO_HEIGHT ||
-			testPointColl.GetFloorHeight() <= item->Pose.Position.y + coll->Setup.UpperFloorBound ||
-			testPointColl.GetFloorHeight() - testPointColl.GetCeilingHeight() <= coll->Setup.Height ||
-			testPointColl.GetCeilingHeight() >= item->Pose.Position.y)
-		{
-			attempts++;
-		}
-		else
+		if (!TestSolidShiftWallEmbed(item, coll))
 			break;
+
+		attempts++;
 	}
 
 	if (coll->Shift.Position.x == 0 && coll->Shift.Position.z == 0)
