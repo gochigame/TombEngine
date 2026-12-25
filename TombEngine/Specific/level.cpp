@@ -1064,21 +1064,14 @@ void LoadStaticRoomData()
 				vertex.z = ReadInt32();
 			}
 
-			// HACK: To derive correct normal from collision mesh triangle vertices, they must be in the correct clockwise or counter-clockwise order.
-			// This hack differentiates between wall and floor/ceiling portals to account for improperly written level data. -- Sezz 2024.11.04
-			auto desc = CollisionMeshDesc();
-			bool isWallPortal = (portal.Normal.y != 0.0f);
-			if (isWallPortal)
+			// NOTE: Floor and ceiling portals get their collision mesh from sector surfaces in `RoomData::GenerateCollisionMesh()`.
+			if (portal.Normal.y == 0.0f)
 			{
-				desc.InsertTriangle(portal.Vertices[0], portal.Vertices[1], portal.Vertices[2]);
-				desc.InsertTriangle(portal.Vertices[0], portal.Vertices[2], portal.Vertices[3]);
-			}
-			else
-			{
+				auto desc = CollisionMeshDesc();
 				desc.InsertTriangle(portal.Vertices[2], portal.Vertices[1], portal.Vertices[0]);
 				desc.InsertTriangle(portal.Vertices[3], portal.Vertices[2], portal.Vertices[0]);
+				portal.CollisionMesh = CollisionMesh(room.Position.ToVector3(), Quaternion::Identity, desc);
 			}
-			portal.CollisionMesh = CollisionMesh(room.Position.ToVector3(), Quaternion::Identity, desc);
 
 			room.Portals.push_back(portal);
 		}

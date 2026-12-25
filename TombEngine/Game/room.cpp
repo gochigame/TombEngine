@@ -82,6 +82,7 @@ void RoomData::GenerateCollisionMesh()
 {
 	// Define collision mesh description.
 	auto desc = CollisionMeshDesc();
+	auto portalDescs = PortalCollisionMeshDescMap{};
 	for (int x = 1; x < (XSize - 1); x++)
 	{
 		for (int z = 1; z < (ZSize - 1); z++)
@@ -128,16 +129,29 @@ void RoomData::GenerateCollisionMesh()
 				sectorWest = &room.Sectors[(gridCoord.x * room.ZSize) + gridCoord.y];
 			}
 
-			CollectSectorCollisionMeshTriangles(desc, sector, *sectorNorth, *sectorSouth, *sectorEast, *sectorWest);
+			CollectSectorCollisionMeshTriangles(desc, portalDescs, sector, *sectorNorth, *sectorSouth, *sectorEast, *sectorWest);
 		}
 	}
 	desc.Optimize();
 
 	// Create collision mesh.
 	CollisionMesh = TEN::Physics::CollisionMesh(Position.ToVector3(), Quaternion::Identity, desc);
+
+	// Create floor and ceiling portal collision meshes.
+	// NOTE: Portal rectangle can't be used, as it also covers sectors with openings at other heights or without any.
+	for (auto& portal : Portals)
+	{
+		if (portal.Normal.y == 0.0f)
+			continue;
+
+		// If several portals lead to same room, first one takes all openings.
+		auto portalDesc = portalDescs.extract({ portal.RoomNumber, portal.Normal.y < 0.0f });
+		if (!portalDesc.empty())
+			portal.CollisionMesh = TEN::Physics::CollisionMesh(Position.ToVector3(), Quaternion::Identity, portalDesc.mapped());
+	}
 }
 
-void RoomData::CollectSectorCollisionMeshTriangles(CollisionMeshDesc& desc,
+void RoomData::CollectSectorCollisionMeshTriangles(CollisionMeshDesc& desc, PortalCollisionMeshDescMap& portalDescs,
 												   const FloorInfo& sector,
 												   const FloorInfo& sectorNorth, const FloorInfo& sectorSouth,
 												   const FloorInfo& sectorEast, const FloorInfo& sectorWest)
@@ -382,18 +396,20 @@ void RoomData::CollectSectorCollisionMeshTriangles(CollisionMeshDesc& desc,
 		bool isSurfTri0Portal = (surface.Triangles[0].PortalRoomNumber != NO_VALUE);
 		bool isSurfTri1Portal = (surface.Triangles[1].PortalRoomNumber != NO_VALUE);
 
-		// 2.1) Collect surface triangles.
-		if (!surfVerts.Tri0.IsWall && !isSurfTri0Portal)
+		// 2.1) Collect surface triangles. Those leading to another room belong to portal.
+		if (!surfVerts.Tri0.IsWall)
 		{
+			auto& triDesc = isSurfTri0Portal ? portalDescs[{ surface.Triangles[0].PortalRoomNumber, isFloor }] : desc;
 			isFloor ?
-				desc.InsertTriangle(surfVerts.Tri0.Vertex2 + offset, surfVerts.Tri0.Vertex1 + offset, surfVerts.Tri0.Vertex0 + offset) :
-				desc.InsertTriangle(surfVerts.Tri0.Vertex0 + offset, surfVerts.Tri0.Vertex1 + offset, surfVerts.Tri0.Vertex2 + offset);
+				triDesc.InsertTriangle(surfVerts.Tri0.Vertex2 + offset, surfVerts.Tri0.Vertex1 + offset, surfVerts.Tri0.Vertex0 + offset) :
+				triDesc.InsertTriangle(surfVerts.Tri0.Vertex0 + offset, surfVerts.Tri0.Vertex1 + offset, surfVerts.Tri0.Vertex2 + offset);
 		}
-		if (!surfVerts.Tri1.IsWall && !isSurfTri1Portal)
+		if (!surfVerts.Tri1.IsWall)
 		{
+			auto& triDesc = isSurfTri1Portal ? portalDescs[{ surface.Triangles[1].PortalRoomNumber, isFloor }] : desc;
 			isFloor ?
-				desc.InsertTriangle(surfVerts.Tri1.Vertex2 + offset, surfVerts.Tri1.Vertex1 + offset, surfVerts.Tri1.Vertex0 + offset) :
-				desc.InsertTriangle(surfVerts.Tri1.Vertex0 + offset, surfVerts.Tri1.Vertex1 + offset, surfVerts.Tri1.Vertex2 + offset);
+				triDesc.InsertTriangle(surfVerts.Tri1.Vertex2 + offset, surfVerts.Tri1.Vertex1 + offset, surfVerts.Tri1.Vertex0 + offset) :
+				triDesc.InsertTriangle(surfVerts.Tri1.Vertex0 + offset, surfVerts.Tri1.Vertex1 + offset, surfVerts.Tri1.Vertex2 + offset);
 		}
 
 		// 2.2) Collect diagonal wall triangles.

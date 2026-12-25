@@ -270,7 +270,8 @@ namespace TEN::Collision::Los
 
 	RoomLosCollisionData GetRoomLosCollision(const Vector3& origin, int roomNumber, const Vector3& dir, float dist, bool collideBridges)
 	{
-		constexpr auto PORTAL_THRESHOLD = 0.001f;
+		constexpr auto PORTAL_THRESHOLD		   = 0.001f;
+		constexpr auto STATIC_PORTAL_COUNT_MAX = 8;
 
 		// FAILSAFE.
 		if (dir == Vector3::Zero)
@@ -285,6 +286,7 @@ namespace TEN::Collision::Los
 		auto ray = Ray(origin, dir);
 		float rayDist = dist;
 		int rayRoomNumber = roomNumber;
+		int staticPortalCount = 0;
 
 		// 2) Traverse rooms.
 		bool traversePortal = true;
@@ -361,10 +363,45 @@ namespace TEN::Collision::Los
 				}
 			}
 
-			// 2.5) Collect room number.
+			// 2.5) Test if there is space beyond floor or ceiling portal. If not (e.g. where rock tapers off), keep portal triangle as tangible.
+			if (portalRoomNumber != NO_VALUE && closestTri->Normal.y != 0.0f)
+			{
+				constexpr auto SPACE_THRESHOLD	   = 1;		// NOTE: Accounts for rounded surface heights.
+				constexpr auto CENTER_INTERP_ALPHA = 0.01f; // NOTE: Keeps probe point off sector edges.
+				constexpr auto OVERLAP			   = 0.5f;
+
+				auto hitPos = Geometry::TranslatePoint(ray.position, ray.direction, closestDist);
+				auto triCenter = (closestTri->Vertices[0] + closestTri->Vertices[1] + closestTri->Vertices[2]) / 3;
+				auto probePos = Vector3i(Vector3::Lerp(hitPos, triCenter, CENTER_INTERP_ALPHA));
+
+				// Skip rooms without space.
+				bool isFloor = (closestTri->Normal.y < 0.0f);
+				while (portalRoomNumber != NO_VALUE)
+				{
+					const auto& sector = GetFloor(portalRoomNumber, probePos.x, probePos.z);
+
+					// NOTE: Closed door sets sector heights to NO_HEIGHT. It is clipped by its own collision mesh.
+					int floorHeight = sector.GetSurfaceHeight(probePos.x, probePos.z, true);
+					int ceilingHeight = sector.GetSurfaceHeight(probePos.x, probePos.z, false);
+					if (floorHeight == NO_HEIGHT || (floorHeight - ceilingHeight) > SPACE_THRESHOLD)
+						break;
+
+					portalRoomNumber = sector.GetSurfaceTriangle(probePos.x, probePos.z, isFloor).PortalRoomNumber;
+				}
+
+				// Clip triangle of next room coinciding with portal, as ray may start behind it due to float precision loss.
+				if (portalRoomNumber != NO_VALUE)
+				{
+					auto overlapRay = Ray(hitPos - (ray.direction * OVERLAP), ray.direction);
+					if (g_Level.Rooms[portalRoomNumber].CollisionMesh.GetCollision(overlapRay, OVERLAP * 2).has_value())
+						portalRoomNumber = NO_VALUE;
+				}
+			}
+
+			// 2.6) Collect room number.
 			roomLos.RoomNumbers.push_back(rayRoomNumber);
 
-			// 2.6) Traverse portal or return room LOS.
+			// 2.7) Traverse portal or return room LOS.
 			if (closestTri.has_value())
 			{
 				auto hitPos = Geometry::TranslatePoint(ray.position, ray.direction, closestDist);
@@ -380,7 +417,9 @@ namespace TEN::Collision::Los
 					rayRoomNumber = portalRoomNumber;
 
 					// FAILSAFE: Prevent infinite loop if room portals lead back to each other.
-					if (prevHitPos == hitPos)
+					// NOTE: Ray may traverse a few portals without moving if it starts on one or passes through where several meet.
+					staticPortalCount = (prevHitPos == hitPos) ? (staticPortalCount + 1) : 0;
+					if (staticPortalCount > STATIC_PORTAL_COUNT_MAX)
 					{
 						traversePortal = false;
 					}

@@ -112,6 +112,10 @@ public:
 // TODO: Make class?
 struct RoomData
 {
+private:
+	using PortalCollisionMeshDescMap = std::map<std::pair<int, bool>, CollisionMeshDesc>; // Key = portal room number and is floor, value = open sector surfaces.
+
+public:
 	std::string				 Name		= {};
 	std::vector<std::string> Tags		= {};
 
@@ -158,7 +162,7 @@ struct RoomData
 	void GenerateCollisionMesh();
 
 private:
-	void CollectSectorCollisionMeshTriangles(CollisionMeshDesc& desc,
+	void CollectSectorCollisionMeshTriangles(CollisionMeshDesc& desc, PortalCollisionMeshDescMap& portalDescs,
 											 const FloorInfo& sector,
 											 const FloorInfo& sectorNorth, const FloorInfo& sectorSouth,
 											 const FloorInfo& sectorEast, const FloorInfo& sectorWest);
