@@ -6,6 +6,7 @@
 #include "Renderer/Native/DirectX11/DX11ErrorHelper.h"
 #include "Renderer/Native/DirectX11/DX11Utils.h"
 #include "Specific/trutils.h"
+#include <wincodec.h>
 
 namespace TEN::Renderer::Native::DirectX11
 {
@@ -103,7 +104,62 @@ namespace TEN::Renderer::Native::DirectX11
 			" (" + BytesToMBString(vramSize) + " MB)");
 	}
 
-	DX11Texture2D::DX11Texture2D(ID3D11Device* device, int dataSize, unsigned char* data)
+	static bool DecodePNG(const unsigned char* data, int dataSize, DecodedImage& image)
+	{
+		ComPtr<IWICImagingFactory> factory;
+		ComPtr<IWICStream> stream;
+		ComPtr<IWICBitmapDecoder> decoder;
+		ComPtr<IWICBitmapFrameDecode> frame;
+		ComPtr<IWICMetadataQueryReader> metadata;
+		ComPtr<IWICFormatConverter> converter;
+		auto pixelFormat = WICPixelFormatGUID{};
+
+		if (dataSize < 1 || data[0] != 0x89 ||
+			FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(factory.GetAddressOf()))) ||
+			FAILED(factory->CreateStream(stream.GetAddressOf())) ||
+			FAILED(stream->InitializeFromMemory(const_cast<BYTE*>(data), dataSize)) ||
+			FAILED(factory->CreateDecoderFromStream(stream.Get(), nullptr, WICDecodeMetadataCacheOnDemand, decoder.GetAddressOf())) ||
+			FAILED(decoder->GetFrame(0, frame.GetAddressOf())) ||
+			FAILED(frame->GetSize(&image.Width, &image.Height)) ||
+			FAILED(frame->GetPixelFormat(&pixelFormat)) ||
+			(pixelFormat != GUID_WICPixelFormat32bppBGRA && pixelFormat != GUID_WICPixelFormat24bppBGR) ||
+			FAILED(factory->CreateFormatConverter(converter.GetAddressOf())) ||
+			FAILED(converter->Initialize(frame.Get(), GUID_WICPixelFormat32bppRGBA, WICBitmapDitherTypeNone, nullptr, 0, WICBitmapPaletteTypeCustom)) ||
+			std::max(image.Width, image.Height) > D3D11_REQ_TEXTURE2D_U_OR_V_DIMENSION)
+		{
+			return false;
+		}
+
+		// CreateWICTextureFromMemory() may make these sRGB textures.
+		auto value = PROPVARIANT{};
+		if (SUCCEEDED(frame->GetMetadataQueryReader(metadata.GetAddressOf())) &&
+			(SUCCEEDED(metadata->GetMetadataByName(L"/sRGB/RenderingIntent", &value)) ||
+			 SUCCEEDED(metadata->GetMetadataByName(L"/gAMA/ImageGamma", &value))))
+		{
+			return false;
+		}
+
+		UINT rowPitch = image.Width * 4;
+		UINT imageSize = rowPitch * image.Height;
+		image.Pixels.reset(new (std::nothrow) unsigned char[imageSize]);
+		return (image.Pixels != nullptr && SUCCEEDED(converter->CopyPixels(nullptr, rowPitch, imageSize, image.Pixels.get())));
+	}
+
+	DecodedImage DecodePNG(const unsigned char* data, int dataSize)
+	{
+		auto image = DecodedImage{};
+		HRESULT res = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+
+		if (!DecodePNG(data, dataSize, image))
+			image.Pixels.reset();
+
+		if (SUCCEEDED(res))
+			CoUninitialize();
+
+		return image;
+	}
+
+	DX11Texture2D::DX11Texture2D(ID3D11Device* device, int dataSize, unsigned char* data, const DecodedImage& image)
 	{
 		HRESULT res;
 
@@ -121,6 +177,24 @@ namespace TEN::Renderer::Native::DirectX11
 				resource.GetAddressOf(),
 				_shaderResourceView.GetAddressOf());
 			throwIfFailed(res, device, "CreateDDSTextureFromMemory (" + std::to_string(dataSize) + " bytes):");
+		}
+		else if (image.Pixels != nullptr)
+		{
+			// PNG texture decoded ahead (mipmaps generated on GPU).
+			auto desc = CD3D11_TEXTURE2D_DESC(DXGI_FORMAT_R8G8B8A8_UNORM, image.Width, image.Height, 1, 0,
+				D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_RENDER_TARGET);
+			desc.MiscFlags = D3D11_RESOURCE_MISC_GENERATE_MIPS;
+
+			ComPtr<ID3D11Texture2D> texture;
+			res = device->CreateTexture2D(&desc, nullptr, texture.GetAddressOf());
+			throwIfFailed(res, device, "CreateTexture2D (" + std::to_string(dataSize) + " bytes):");
+
+			res = device->CreateShaderResourceView(texture.Get(), nullptr, _shaderResourceView.GetAddressOf());
+			throwIfFailed(res, device, "CreateSRV for Texture2D (" + std::to_string(dataSize) + " bytes):");
+
+			context->UpdateSubresource(texture.Get(), 0, nullptr, image.Pixels.get(), image.Width * 4, 0);
+			context->GenerateMips(_shaderResourceView.Get());
+			resource = texture;
 		}
 		else
 		{

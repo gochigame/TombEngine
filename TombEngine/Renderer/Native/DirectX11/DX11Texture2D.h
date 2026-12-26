@@ -17,6 +17,16 @@ namespace TEN::Renderer::Native::DirectX11
 
 	using Microsoft::WRL::ComPtr;
 
+	struct DecodedImage
+	{
+		UINT Width = 0;
+		UINT Height = 0;
+		std::unique_ptr<unsigned char[]> Pixels; // RGBA. Null if not decoded.
+	};
+
+	// May run on any thread. Leaves everything but plain 8-bit PNG, faulty files included, to CreateWICTextureFromMemory().
+	DecodedImage DecodePNG(const unsigned char* data, int dataSize);
+
 	class DX11Texture2D : public ITexture2D
 	{
 	protected:
@@ -38,7 +48,7 @@ namespace TEN::Renderer::Native::DirectX11
 
 		DX11Texture2D(ID3D11Device* device, int width, int height, DXGI_FORMAT format, void* data, bool isDynamic = false);
 		DX11Texture2D(ID3D11Device* device, const std::string& fileName);
-		DX11Texture2D(ID3D11Device* device, int dataSize, unsigned char* data);
+		DX11Texture2D(ID3D11Device* device, int dataSize, unsigned char* data, const DecodedImage& image);
 	};
 }
 

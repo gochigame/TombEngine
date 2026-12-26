@@ -18,6 +18,7 @@ TombEngine releases are located in this repository (alongside with Tomb Editor):
 
 ### Bug fixes
 
+* PNG textures of a level are decoded on several threads, which shortens loading.
 * Fixed freeze in levels with rings of portals or many branching portals.
 * Fixed collision with several overlapping or adjoining solid statics, where only the last one was heeded and the player could be pushed through or thrown over the others.
 * Fixed line of sight and shots going through sloped or stepped ground where a floor or ceiling portal spans several sectors.

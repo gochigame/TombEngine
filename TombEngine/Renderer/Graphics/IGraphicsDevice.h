@@ -51,6 +51,10 @@ namespace TEN::Renderer::Graphics
 		virtual std::unique_ptr<ITexture2D> CreateTexture2D(int width, int height, SurfaceFormat format, void* data, bool isDynamic = false) = 0;
 		virtual std::unique_ptr<ITexture2D> CreateTexture2DFromFile(const std::string fileName) = 0;
 		virtual std::unique_ptr<ITexture2D> CreateTexture2DFromFileInMemory(int dataSize, unsigned char* data) = 0;
+
+		// Decodes files on worker threads for the calls of CreateTexture2DFromFileInMemory() that follow in the same order.
+		// The files' data must outlive the returned handle, whose release ends the decoding.
+		virtual std::shared_ptr<void> DecodeAhead(std::deque<std::pair<const unsigned char*, int>> files) = 0;
 		virtual void UpdateTexture2D(ITexture2D* texture, std::vector<char> data) = 0;
 
 		virtual std::unique_ptr<ITexture3D> CreateTexture3D(int width, int height, int depth, SurfaceFormat format, const void* data) = 0;
