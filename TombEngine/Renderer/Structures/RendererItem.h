@@ -11,6 +11,8 @@ namespace TEN::Renderer::Structures
 		int ItemNumber = NO_VALUE;
 		int ObjectID   = NO_VALUE;
 
+		unsigned int CollectionNumber = 0; // Last collection which item was drawn in.
+
 		Vector3 Position	= Vector3::Zero;
 		int		RoomNumber	= NO_VALUE;
 		Matrix	World		= Matrix::Identity;

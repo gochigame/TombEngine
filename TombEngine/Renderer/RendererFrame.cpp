@@ -77,8 +77,17 @@ namespace TEN::Renderer
 		// HACK: Force adding Lara's room to room list, in case she is in one of camera's neighbor rooms.
 		if (!laraFound && Contains(_rooms[renderView.Camera.RoomNumber].Neighbors, (int)LaraItem->RoomNumber))
 		{
+			_rooms[LaraItem->RoomNumber].Visited = true;
 			renderView.RoomsToDraw.push_back(&_rooms[LaraItem->RoomNumber]);
-			CollectItems(LaraItem->RoomNumber, renderView);
+		}
+
+		// Collect items after all rooms, because room which item is drawn in depends on every visited room.
+		if (!onlyRooms)
+		{
+			_itemCollectionNumber++;
+
+			for (int i = 0; i < g_Level.Rooms.size(); i++)
+				CollectItems(i, renderView);
 		}
 
 		// Collect fog bulbs.
@@ -335,10 +344,7 @@ namespace TEN::Renderer
 			CollectDecalsForRoom(to, renderView);
 
 			if (!onlyRooms)
-			{
-				CollectItems(to, renderView);
 				CollectStatics(to, renderView);
-			}
 		}
 
 		room->ViewPort.x = std::min(room->ViewPort.x, viewPort.x);
@@ -409,15 +415,29 @@ namespace TEN::Renderer
 		}
 	}
 
+	// Item may be listed in other room than its own, e.g. door is listed in room behind its doorway (see InitializeDoor()).
+	// If only the list was heeded, door leaf would vanish from its own room when doorway is out of view.
+	int Renderer::GetItemDrawRoomNumber(const ItemInfo& item, int listRoomNumber) const
+	{
+		bool isListRoomVisited = _rooms[listRoomNumber].Visited;
+
+		// Killed item is removed only from list of its own room.
+		if (!isListRoomVisited && (item.Flags & IFLAG_KILLED))
+			return NO_VALUE;
+
+		// Own room has priority, because mirrors reflect items by room.
+		if (item.RoomNumber != NO_VALUE && _rooms[item.RoomNumber].Visited)
+			return item.RoomNumber;
+
+		return (isListRoomVisited ? listRoomNumber : NO_VALUE);
+	}
+
 	void Renderer::CollectItems(short roomNumber, RenderView& renderView)
 	{
 		if (_rooms.size() <= roomNumber)
 			return;
 
-		auto& rendererRoom = _rooms[roomNumber];
-		const auto& nativeRoom = g_Level.Rooms[rendererRoom.RoomNumber];
-
-		bool isRoomReflected = IsRoomReflected(renderView, roomNumber);
+		const auto& nativeRoom = g_Level.Rooms[roomNumber];
 
 		for (int itemNumber : nativeRoom.itemNumbers)
 		{
@@ -428,6 +448,19 @@ namespace TEN::Renderer
 
 			if (item.Model.Color.w < EPSILON)
 				continue;
+
+			int drawRoomNumber = GetItemDrawRoomNumber(item, roomNumber);
+			if (drawRoomNumber == NO_VALUE)
+				continue;
+
+			// Item may be in several lists, but must be drawn once.
+			if (_items[itemNumber].CollectionNumber == _itemCollectionNumber)
+				continue;
+
+			_items[itemNumber].CollectionNumber = _itemCollectionNumber;
+
+			auto& rendererRoom = _rooms[drawRoomNumber];
+			bool isRoomReflected = IsRoomReflected(renderView, drawRoomNumber);
 
 			// Items carrying FX data (e.g. body parts, projectiles) are drawn through the lightweight
 			// effect path - a single mesh with no skeleton, animation, root motion or frustum culling.
