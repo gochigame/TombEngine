@@ -664,6 +664,8 @@ namespace TEN::Renderer
 		int reaching = 0;
 		int differences = 0;
 		int distant = 0;
+		int unseen = 0;
+		int maxDoors = 0;
 
 		for (int i = 0; i < g_Level.Rooms.size(); i++)
 		{
@@ -688,6 +690,24 @@ namespace TEN::Renderer
 						" own " + std::to_string(item.RoomNumber) + " drawn in " + std::to_string(newRoomNumber), LogLevel::Info);
 				}
 
+				if (item.RoomNumber != NO_VALUE)
+					maxDoors = std::max(maxDoors, (int)GetVisitedDoors(item.RoomNumber).size());
+
+				// Item reaching through a portal may only be skipped if CollectItems() would not have drawn it.
+				if (oldRoomNumber != newRoomNumber && newRoomNumber == NO_VALUE && _moveableObjects[item.ObjectNumber].has_value() &&
+					_moveableObjects[item.ObjectNumber]->ShadowType == ShadowMode::None && !IsRoomReflected(renderView, oldRoomNumber))
+				{
+					bool inFrustum = false;
+					for (const auto& sphere : GetSpheres(itemNumber))
+						inFrustum = inFrustum || renderView.Camera.Frustum.SphereInFrustum(sphere.Center, sphere.Radius * 1.5f);
+
+					if (!inFrustum)
+					{
+						unseen++;
+						continue;
+					}
+				}
+
 				if (oldRoomNumber != newRoomNumber)
 				{
 					differences++;
@@ -698,7 +718,7 @@ namespace TEN::Renderer
 		}
 
 		TENLog("TRIALCHECK asked " + std::to_string(asked) + " reaching " + std::to_string(reaching) +
-			" far " + std::to_string(distant) + " differences " + std::to_string(differences), LogLevel::Info);
+			" far " + std::to_string(distant) + " unseen " + std::to_string(unseen) + " doors " + std::to_string(maxDoors) + " differences " + std::to_string(differences), LogLevel::Info);
 	}
 
 	void Renderer::CollectItems(short roomNumber, RenderView& renderView)
