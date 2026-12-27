@@ -134,6 +134,8 @@ std::vector<int> FreeItemSlots;
 
 int ControlPhaseTime;
 
+namespace TEN::Renderer { extern double TrialControlUs; } // TRIAL ONLY
+
 void DrawPhase(bool isTitle, float interpolationFactor)
 {
 	if (isTitle)
@@ -291,6 +293,7 @@ GameStatus GamePhase(bool insideMenu)
 	GlobalCounter++;
 
 	auto time2 = std::chrono::high_resolution_clock::now();
+	TEN::Renderer::TrialControlUs = std::chrono::duration<double, std::micro>(time2 - time1).count();
 	ControlPhaseTime = (std::chrono::duration_cast<std::chrono::nanoseconds>(time2 - time1)).count() / 1000000;
 
 	return gameStatus;

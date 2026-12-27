@@ -106,6 +106,67 @@ namespace TEN::Renderer::Native::DirectX11
 		}
 
 	public:
+		// TRIAL ONLY: Graphics card's time of a frame and of its mirror panes, read some frames later without waiting.
+		struct TrialQueries
+		{
+			ComPtr<ID3D11Query> Disjoint;
+			ComPtr<ID3D11Query> Times[3];
+			bool				Used = false;
+		};
+		TrialQueries TrialFrames[8] = {};
+		int			 TrialFrame		= 0;
+		bool		 TrialStarted	= false;
+
+		void TrialMark(int mark) override
+		{
+			auto& frame = TrialFrames[TrialFrame % 8];
+			if (mark == 0)
+			{
+				if (frame.Disjoint == nullptr)
+				{
+					auto desc = D3D11_QUERY_DESC{ D3D11_QUERY_TIMESTAMP_DISJOINT, 0 };
+					_device->CreateQuery(&desc, frame.Disjoint.GetAddressOf());
+					desc.Query = D3D11_QUERY_TIMESTAMP;
+					for (auto& time : frame.Times)
+						_device->CreateQuery(&desc, time.GetAddressOf());
+				}
+
+				TrialFrameUs = -1.0;
+				TrialPanesUs = -1.0;
+				if (frame.Used)
+				{
+					D3D11_QUERY_DATA_TIMESTAMP_DISJOINT disjoint = {};
+					UINT64 times[3] = {};
+					bool isReady = (_context->GetData(frame.Disjoint.Get(), &disjoint, sizeof(disjoint), D3D11_ASYNC_GETDATA_DONOTFLUSH) == S_OK);
+					for (int i = 0; i < 3; i++)
+						isReady = (_context->GetData(frame.Times[i].Get(), &times[i], sizeof(UINT64), D3D11_ASYNC_GETDATA_DONOTFLUSH) == S_OK) && isReady;
+
+					if (isReady && !disjoint.Disjoint && disjoint.Frequency != 0)
+					{
+						TrialPanesUs = (times[1] - times[0]) * 1000000.0 / disjoint.Frequency;
+						TrialFrameUs = (times[2] - times[0]) * 1000000.0 / disjoint.Frequency;
+					}
+				}
+
+				_context->Begin(frame.Disjoint.Get());
+				TrialStarted = true;
+			}
+
+			// Menus draw the scene without starting a frame.
+			if (!TrialStarted)
+				return;
+
+			_context->End(frame.Times[mark].Get());
+
+			if (mark == 2)
+			{
+				_context->End(frame.Disjoint.Get());
+				frame.Used = true;
+				TrialFrame++;
+				TrialStarted = false;
+			}
+		}
+
 		~DX11GraphicsDevice() = default;
 
 		std::unique_ptr<IVertexBuffer> CreateVertexBuffer(int numVertices, int vertexSize, void* data) override;

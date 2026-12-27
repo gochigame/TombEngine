@@ -2163,6 +2163,9 @@ namespace TEN::Renderer
 		ClearShadowMap();
 	}
 
+	double TrialControlUs = 0.0; // Set by GamePhase().
+	static double TrialPanesUs = 0.0;
+
 	void Renderer::BindSceneState()
 	{
 		// Bind constant buffers.
@@ -2267,7 +2270,10 @@ namespace TEN::Renderer
 		auto time1 = std::chrono::high_resolution_clock::now();
 		_prevFrameItemCollectionNumber = _itemCollectionNumber;
 		BindSceneState();
+		auto trialPanesStart = std::chrono::steady_clock::now();
 		DrawMirrorPanes(view);
+		_graphicsDevice->TrialMark(1);
+		TrialPanesUs = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - trialPanesStart).count();
 		CollectMirrors(view);
 		CollectRooms(view, false);
 		_invalidateCache = false;
@@ -3789,10 +3795,26 @@ namespace TEN::Renderer
 
 	void Renderer::Render(float interpFactor)
 	{
+		// TRIAL ONLY: Log each frame's cost in microseconds: game step, drawing, panes in it; card: frame, panes in it.
+		auto start = std::chrono::steady_clock::now();
+		_graphicsDevice->TrialMark(0);
+
 		InterpolateCamera(interpFactor);
 		RenderScene(_backBuffer.get(), _gameCamera);
 
 		_graphicsDevice->ClearState();
+		_graphicsDevice->TrialMark(2);
+
+		static auto line = std::string{};
+		static int lineFrameCount = 0;
+		auto drawUs = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - start).count();
+		line += fmt::format(" {:.0f}/{:.0f}/{:.0f}/{:.0f}/{:.0f}", TrialControlUs, drawUs, TrialPanesUs, _graphicsDevice->TrialFrameUs, _graphicsDevice->TrialPanesUs);
+		if (++lineFrameCount == 10)
+		{
+			TENLog("TRIALCOST panes " + std::to_string(_mirrorPanesToDraw.size()) + " calls " + std::to_string(_numDrawCalls) + " us" + line, LogLevel::Info);
+			line.clear();
+			lineFrameCount = 0;
+		}
 		PresentFrame(); // 1 0
 	}
 
