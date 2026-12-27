@@ -86,8 +86,33 @@ namespace TEN::Renderer
 		{
 			_itemCollectionNumber++;
 
+			// TRIAL ONLY: Log cost and result of item collection. Not for release.
+			auto trialStart = std::chrono::steady_clock::now();
+
 			for (int i = 0; i < g_Level.Rooms.size(); i++)
 				CollectItems(i, renderView);
+
+			auto trialTime = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - trialStart).count();
+
+			int trialItemCount = 0;
+			int trialDoubleCount = 0;
+			auto trialItems = std::set<int>{};
+			for (const auto* room : renderView.RoomsToDraw)
+			{
+				for (const auto* item : room->ItemsToDraw)
+				{
+					trialItemCount++;
+					if (!trialItems.insert(item->ItemNumber).second)
+						trialDoubleCount++;
+				}
+			}
+
+			static int trialFrame = 0;
+			if ((trialFrame++ % 30) == 0 || trialDoubleCount != 0)
+			{
+				TENLog("TRIAL items us " + std::to_string(trialTime) + " rooms " + std::to_string(renderView.RoomsToDraw.size()) +
+					" items " + std::to_string(trialItemCount) + " double " + std::to_string(trialDoubleCount), LogLevel::Info);
+			}
 		}
 
 		// Collect fog bulbs.
