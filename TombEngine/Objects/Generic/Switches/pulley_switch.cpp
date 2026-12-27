@@ -117,7 +117,7 @@ namespace TEN::Entities::Switches
 					{
 						SayNo(laraItem->Pose.Position);
 					}
-					else if (MoveLaraPosition(position, switchItem, laraItem))
+					else if (MoveLaraPosition(position, switchItem, laraItem, !isUnderwater))
 					{
 						ResetPlayerFlex(laraItem);
 						laraItem->Animation.AnimNumber = isUnderwater ? LA_UNDERWATER_PULLEY_GRAB : LA_PULLEY_GRAB;

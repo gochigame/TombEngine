@@ -41,7 +41,8 @@ bool LaraDeflectEdge(ItemInfo* item, CollisionInfo* coll)
 
 	// While player is aligned with an object, only alignment may turn her (see Move3DPosTo3DPos()). It is slower than
 	// deflection, so near a wall she would be turned away until the object refuses the interaction.
-	bool canTurn = !lara->Control.IsMoving;
+	// Objects which take over player's orientation (pickups, poles) are not affected: turning moves their target out of the wall.
+	bool canTurn = (!lara->Control.IsMoving || lara->Control.IsAlignTargetTurning);
 
 	if (coll->CollisionType == CollisionType::Front || coll->CollisionType == CollisionType::TopFront)
 	{

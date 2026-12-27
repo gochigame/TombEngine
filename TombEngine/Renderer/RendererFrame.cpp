@@ -417,7 +417,7 @@ namespace TEN::Renderer
 
 	// Item may be listed in other room than its own, e.g. door is listed in room behind its doorway (see InitializeDoor()).
 	// If only the list was heeded, door leaf would vanish from its own room when doorway is out of view.
-	int Renderer::GetItemDrawRoomNumber(const ItemInfo& item, int listRoomNumber) const
+	int Renderer::GetItemDrawRoomNumber(const ItemInfo& item, int listRoomNumber, RenderView& renderView)
 	{
 		bool isListRoomVisited = _rooms[listRoomNumber].Visited;
 
@@ -425,9 +425,14 @@ namespace TEN::Renderer
 		if (!isListRoomVisited && (item.Flags & IFLAG_KILLED))
 			return NO_VALUE;
 
-		// Own room has priority, because mirrors reflect items by room.
-		if (item.RoomNumber != NO_VALUE && _rooms[item.RoomNumber].Visited)
+		bool isOwnRoomVisited = (item.RoomNumber != NO_VALUE && _rooms[item.RoomNumber].Visited);
+
+		// Mirrors reflect items by room, so if both rooms are visited, reflected one has priority.
+		if (isOwnRoomVisited &&
+			!(isListRoomVisited && IsRoomReflected(renderView, listRoomNumber) && !IsRoomReflected(renderView, item.RoomNumber)))
+		{
 			return item.RoomNumber;
+		}
 
 		if (isListRoomVisited)
 			return listRoomNumber;
@@ -436,14 +441,27 @@ namespace TEN::Renderer
 		if (item.RoomNumber == NO_VALUE || !g_Level.Rooms[item.RoomNumber].Active() || item.Data.is<FXInfo>())
 			return NO_VALUE;
 
+		// Bounds are only valid for objects which can be drawn.
+		const auto& rendererObject = _moveableObjects[item.ObjectNumber];
+		if (!rendererObject.has_value() || rendererObject->Hidden)
+			return NO_VALUE;
+
 		// Neither room is visited, but item may still reach through a portal into a visited one.
+		auto box = BoundingOrientedBox();
+		bool hasBox = false;
+
 		for (const auto& door : _rooms[item.RoomNumber].Doors)
 		{
 			if (!_rooms[door.RoomNumber].Visited)
 				continue;
 
+			if (!hasBox)
+			{
+				box = item.GetObb();
+				hasBox = true;
+			}
+
 			const auto& vertices = door.AbsoluteVertices;
-			auto box = item.GetObb();
 
 			if (box.Intersects(vertices[0], vertices[1], vertices[2]) || box.Intersects(vertices[0], vertices[2], vertices[3]))
 				return door.RoomNumber;
@@ -469,7 +487,7 @@ namespace TEN::Renderer
 			if (item.Model.Color.w < EPSILON)
 				continue;
 
-			int drawRoomNumber = GetItemDrawRoomNumber(item, roomNumber);
+			int drawRoomNumber = GetItemDrawRoomNumber(item, roomNumber, renderView);
 			if (drawRoomNumber == NO_VALUE)
 				continue;
 

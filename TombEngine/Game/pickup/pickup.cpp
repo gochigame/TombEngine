@@ -547,7 +547,7 @@ void PickupCollision(short itemNumber, ItemInfo* laraItem, CollisionInfo* coll)
 			item->Pose.Orientation = prevOrient;
 			return;
 		}
-		else if (MoveLaraPosition(HiddenPickUpPosition, item, laraItem))
+		else if (MoveLaraPosition(HiddenPickUpPosition, item, laraItem, true))
 		{
 			laraItem->Animation.AnimNumber = LA_HOLESWITCH_ACTIVATE;
 			laraItem->Animation.ActiveState = LS_HOLE;
@@ -655,7 +655,7 @@ void PickupCollision(short itemNumber, ItemInfo* laraItem, CollisionInfo* coll)
 			else
 				PlinthPickUpPosition.y = laraItem->Pose.Position.y - item->Pose.Position.y;
 
-			if (MoveLaraPosition(PlinthPickUpPosition, item, laraItem))
+			if (MoveLaraPosition(PlinthPickUpPosition, item, laraItem, true))
 			{
 				if (triggerFlags == 3 || triggerFlags == 7)
 				{
@@ -776,7 +776,7 @@ void PickupCollision(short itemNumber, ItemInfo* laraItem, CollisionInfo* coll)
 			}
 			else
 			{
-				if (!MoveLaraPosition(PickUpPosition, item, laraItem))
+				if (!MoveLaraPosition(PickUpPosition, item, laraItem, true))
 				{
 					lara->Context.InteractedItem = itemNumber;
 					break;

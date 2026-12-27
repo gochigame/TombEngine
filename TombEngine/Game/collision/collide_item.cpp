@@ -387,9 +387,10 @@ bool AlignLaraPosition(const Vector3i& offset, ItemInfo* item, ItemInfo* laraIte
 	return false;
 }
 
-bool MoveLaraPosition(const Vector3i& offset, ItemInfo* item, ItemInfo* laraItem)
+bool MoveLaraPosition(const Vector3i& offset, ItemInfo* item, ItemInfo* laraItem, bool isTargetTurning)
 {
 	auto* lara = GetLaraInfo(laraItem);
+	lara->Control.IsAlignTargetTurning = isTargetTurning;
 
 	auto rotMatrix = item->Pose.Orientation.ToRotationMatrix();
 	auto pos = Vector3::Transform(offset.ToVector3(), rotMatrix);
@@ -516,9 +517,9 @@ bool Move3DPosTo3DPos(ItemInfo* item, Pose& fromPose, const Pose& toPose, int ve
 	}
 
 	// Player is not stalled if she came nearer, or if only the last step or a turn is left.
-	// Underwater she may still drift away in the beginning.
+	// Underwater she may still drift away in the beginning, and distance to a target which turns with her tells nothing.
 	if (distance < lara->Control.PositionAdjustDistance || lara->Control.PositionAdjustDistance == 0.0f ||
-		distance <= velocity || lara->Control.WaterStatus == WaterStatus::Underwater)
+		distance <= velocity || lara->Control.WaterStatus == WaterStatus::Underwater || lara->Control.IsAlignTargetTurning)
 	{
 		lara->Control.PositionAdjustDistance = distance;
 		lara->Control.Count.PositionStall = 0;

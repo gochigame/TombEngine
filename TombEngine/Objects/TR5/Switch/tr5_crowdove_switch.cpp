@@ -62,7 +62,7 @@ namespace TEN::Entities::Switches
 			switchItem->Pose.Orientation.y = laraItem->Pose.Orientation.y;
 			if (TestLaraPosition(CrowDoveBounds, switchItem, laraItem))
 			{
-				if (MoveLaraPosition(CrowDovePos, switchItem, laraItem))
+				if (MoveLaraPosition(CrowDovePos, switchItem, laraItem, true))
 				{
 					laraItem->Animation.AnimNumber = LA_DOVESWITCH_TURN;
 					laraItem->Animation.ActiveState = LS_DOVE_SWITCH;

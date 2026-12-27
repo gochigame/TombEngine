@@ -1269,6 +1269,7 @@ struct PlayerControlData
 	LaraCountData Count			= {};
 
 	float PositionAdjustDistance = 0.0f; // Least distance to target of position adjustment, 0 if not known yet.
+	bool  IsAlignTargetTurning	 = false; // Target of position adjustment turns with player.
 
 	LookControlData		 Look	   = {};
 	RopeControlData		 Rope	   = {};

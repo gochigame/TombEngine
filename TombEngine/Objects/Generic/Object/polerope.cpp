@@ -83,7 +83,7 @@ namespace TEN::Entities::Generic
 
 			if (TestLaraPosition(VPoleBounds, &poleItem, laraItem))
 			{
-				if (MoveLaraPosition(VPolePos, &poleItem, laraItem))
+				if (MoveLaraPosition(VPolePos, &poleItem, laraItem, true))
 				{
 					SetAnimation(laraItem, LA_STAND_TO_POLE);
 					player.Control.IsMoving = false;
