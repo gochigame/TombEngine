@@ -39,6 +39,10 @@ bool LaraDeflectEdge(ItemInfo* item, CollisionInfo* coll)
 {
 	auto* lara = GetLaraInfo(item);
 
+	// While player is aligned with an object, only alignment may turn her (see Move3DPosTo3DPos()). It is slower than
+	// deflection, so near a wall she would be turned away until the object refuses the interaction.
+	bool canTurn = !lara->Control.IsMoving;
+
 	if (coll->CollisionType == CollisionType::Front || coll->CollisionType == CollisionType::TopFront)
 	{
 		ShiftItem(item, coll);
@@ -51,12 +55,16 @@ bool LaraDeflectEdge(ItemInfo* item, CollisionInfo* coll)
 	if (coll->CollisionType == CollisionType::Left)
 	{
 		ShiftItem(item, coll);
-		item->Pose.Orientation.y += coll->DiagonalStepAtLeft() ? DEFLECT_DIAGONAL_ANGLE : DEFLECT_STRAIGHT_ANGLE;
+
+		if (canTurn)
+			item->Pose.Orientation.y += coll->DiagonalStepAtLeft() ? DEFLECT_DIAGONAL_ANGLE : DEFLECT_STRAIGHT_ANGLE;
 	}
 	else if (coll->CollisionType == CollisionType::Right)
 	{
 		ShiftItem(item, coll);
-		item->Pose.Orientation.y -= coll->DiagonalStepAtRight() ? DEFLECT_DIAGONAL_ANGLE : DEFLECT_STRAIGHT_ANGLE;
+
+		if (canTurn)
+			item->Pose.Orientation.y -= coll->DiagonalStepAtRight() ? DEFLECT_DIAGONAL_ANGLE : DEFLECT_STRAIGHT_ANGLE;
 	}
 	else if (coll->LastBridgeItemNumber != NO_VALUE)
 	{

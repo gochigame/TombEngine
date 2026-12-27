@@ -66,6 +66,7 @@ constexpr auto LARA_TREAD_VELOCITY_MAX_COEFF		 = 0.35f;
 constexpr auto LARA_SWIM_INTERTIA_VELOCITY_MIN_COEFF = 0.67f;
 
 constexpr auto PLAYER_POSITION_ADJUST_MAX_TIME = 3 * FPS;  // 3 seconds allowed for position adjustment.
+constexpr auto PLAYER_POSITION_ADJUST_STALL_TIME = FPS / 3; // Frames allowed for position adjustment without coming nearer.
 constexpr auto PLAYER_RUN_JUMP_TIME			   = 22;	   // Frames to count before a running jump is possible.
 constexpr auto PLAYER_SPRINT_JUMP_TIME		   = 46;	   // Frames to count before a sprint jump is possible.
 

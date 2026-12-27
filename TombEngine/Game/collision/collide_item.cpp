@@ -512,6 +512,16 @@ bool Move3DPosTo3DPos(ItemInfo* item, Pose& fromPose, const Pose& toPose, int ve
 
 		lara->Control.IsMoving = true;
 		lara->Control.Count.PositionAdjust = 0;
+		lara->Control.PositionAdjustDistance = 0.0f;
+	}
+
+	// Player is not stalled if she came nearer, or if only the last step or a turn is left.
+	// Underwater she may still drift away in the beginning.
+	if (distance < lara->Control.PositionAdjustDistance || lara->Control.PositionAdjustDistance == 0.0f ||
+		distance <= velocity || lara->Control.WaterStatus == WaterStatus::Underwater)
+	{
+		lara->Control.PositionAdjustDistance = distance;
+		lara->Control.Count.PositionStall = 0;
 	}
 
 	auto deltaOrient = toPose.Orientation - fromPose.Orientation;

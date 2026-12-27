@@ -153,13 +153,16 @@ void LaraControl(ItemInfo* item, CollisionInfo* coll)
 	// Handle object interation adjustment parameters.
 	if (player.Control.IsMoving)
 	{
-		if (player.Control.Count.PositionAdjust > PLAYER_POSITION_ADJUST_MAX_TIME)
+		// Let player go if adjustment takes too long, or if something blocks the way.
+		if (player.Control.Count.PositionAdjust > PLAYER_POSITION_ADJUST_MAX_TIME ||
+			player.Control.Count.PositionStall > PLAYER_POSITION_ADJUST_STALL_TIME)
 		{
 			player.Control.IsMoving = false;
 			player.Control.HandStatus = HandStatus::Free;
 		}
 
 		player.Control.Count.PositionAdjust++;
+		player.Control.Count.PositionStall++;
 	}
 	else
 	{

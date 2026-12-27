@@ -1178,6 +1178,7 @@ struct LaraCountData
 {
 	unsigned int Pose			= 0;
 	unsigned int PositionAdjust = 0;
+	unsigned int PositionStall	= 0; // Frames since position adjustment last came nearer to its target.
 	unsigned int Run			= 0;
 	unsigned int Death			= 0;
 };
@@ -1266,6 +1267,8 @@ struct PlayerControlData
 	WaterStatus	  WaterStatus	= {};
 	JumpDirection JumpDirection = {};
 	LaraCountData Count			= {};
+
+	float PositionAdjustDistance = 0.0f; // Least distance to target of position adjustment, 0 if not known yet.
 
 	LookControlData		 Look	   = {};
 	RopeControlData		 Rope	   = {};
