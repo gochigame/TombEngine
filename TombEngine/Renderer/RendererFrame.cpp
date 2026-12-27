@@ -479,6 +479,13 @@ namespace TEN::Renderer
 		auto box = item.GetObb();
 		auto sphere = BoundingSphere(box.Center, Vector3(box.Extents).Length());
 
+		// Skip item out of view, unless its shadow or reflection may be seen (see CollectItems()).
+		if (renderView.Mirrors.empty() && rendererObject->ShadowType == ShadowMode::None &&
+			!renderView.Camera.Frustum.SphereInFrustum(sphere.Center, sphere.Radius * 1.5f))
+		{
+			return NO_VALUE;
+		}
+
 		for (const auto* door : doors)
 		{
 			// Skip expensive tests for distant portals.
@@ -504,6 +511,13 @@ namespace TEN::Renderer
 		for (int itemNumber : nativeRoom.itemNumbers)
 		{
 			const auto& item = g_Level.Items[itemNumber];
+
+			// Skip most items by room alone, which is cheap.
+			if (!_rooms[roomNumber].Visited &&
+				(item.RoomNumber == NO_VALUE || (!_rooms[item.RoomNumber].Visited && GetVisitedDoors(item.RoomNumber).empty())))
+			{
+				continue;
+			}
 
 			if (item.Status == ITEM_INVISIBLE)
 				continue;
