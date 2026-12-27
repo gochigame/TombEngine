@@ -1,4 +1,7 @@
 #include "framework.h"
+
+#include <intrin.h>
+
 #include "Renderer/Renderer.h"
 #include "Game/Animation/Animation.h"
 #include "Game/camera.h"
@@ -29,6 +32,28 @@ using namespace TEN::Utils;
 namespace TEN::Renderer
 {
 	using TEN::Memory::LinearArrayBuffer;
+
+	// TRIAL ONLY: Cost of collecting moveables, every frame. Not for release.
+	// Processor ticks instead of clock, because old engine calls CollectItems() once for each visited room.
+	struct ItemCost
+	{
+		static constexpr int BATCH = 10;
+
+		unsigned long long Ticks = 0;
+		unsigned long long Decide = 0;
+		unsigned long long BatchTicks = __rdtsc();
+		std::chrono::steady_clock::time_point BatchTime = std::chrono::steady_clock::now();
+		std::vector<unsigned long long> Frames = {};
+	};
+	static ItemCost TrialCost;
+
+	struct ItemCostTimer
+	{
+		unsigned long long& Sum;
+		unsigned long long	Start = __rdtsc();
+
+		~ItemCostTimer() { Sum += __rdtsc() - Start; }
+	};
 
 	void Renderer::CollectRooms(RenderView& renderView, bool onlyRooms)
 	{
@@ -88,8 +113,67 @@ namespace TEN::Renderer
 			_visitedDoorsRoomNumber = NO_VALUE;
 
 			// All lists are needed: after flip, no portal may lead from item's room to room listing it.
-			for (int i = 0; i < g_Level.Rooms.size(); i++)
-				CollectItems(i, renderView);
+			{
+				auto trialTimer = ItemCostTimer{ TrialCost.Ticks };
+
+				for (int i = 0; i < g_Level.Rooms.size(); i++)
+					CollectItems(i, renderView);
+			}
+
+			// Once a batch, the choice of room alone, for all listed items. It has no effects.
+			if (TrialCost.Frames.empty())
+			{
+				static volatile int trialSink = 0;
+				int trialSum = 0;
+
+				{
+					auto trialTimer = ItemCostTimer{ TrialCost.Decide };
+
+					for (int i = 0; i < g_Level.Rooms.size(); i++)
+					{
+						for (int itemNumber : g_Level.Rooms[i].itemNumbers)
+						{
+							const auto& item = g_Level.Items[itemNumber];
+							if (item.Status != ITEM_INVISIBLE && item.Model.Color.w >= EPSILON)
+								trialSum += GetItemDrawRoomNumber(item, i, renderView);
+						}
+					}
+				}
+
+				trialSink = trialSum;
+			}
+		}
+
+		// TRIAL ONLY: Every second frame, after the measured pass.
+		static unsigned int trialFrame = 0;
+		if (!onlyRooms && trialFrame++ % 2 == 0)
+			CheckItemDrawRooms(renderView);
+
+		// TRIAL ONLY: Log each frame's cost, a line for every batch.
+		TrialCost.Frames.push_back(TrialCost.Ticks);
+		TrialCost.Ticks = 0;
+
+		if (TrialCost.Frames.size() == ItemCost::BATCH)
+		{
+			auto time = std::chrono::steady_clock::now();
+			auto ticks = __rdtsc();
+			double ticksPerUs = (ticks - TrialCost.BatchTicks) / std::chrono::duration<double, std::micro>(time - TrialCost.BatchTime).count();
+
+			int itemCount = 0;
+			for (const auto* room : renderView.RoomsToDraw)
+				itemCount += (int)room->ItemsToDraw.size();
+
+			auto line = "TRIALCOST rooms " + std::to_string(renderView.RoomsToDraw.size()) + " items " + std::to_string(itemCount) +
+				" mhz " + std::to_string(ticksPerUs) + " decide " + std::to_string(TrialCost.Decide / ticksPerUs) + " us";
+			for (auto frame : TrialCost.Frames)
+				line += " " + std::to_string(frame / ticksPerUs);
+
+			TENLog(line, LogLevel::Info);
+
+			TrialCost.Frames.clear();
+			TrialCost.Decide = 0;
+			TrialCost.BatchTime = time;
+			TrialCost.BatchTicks = ticks;
 		}
 
 		// Collect fog bulbs.
@@ -492,6 +576,122 @@ namespace TEN::Renderer
 		}
 
 		return NO_VALUE;
+	}
+
+	// TRIAL ONLY: The choice before the mend, unchanged, to compare with.
+	int Renderer::GetItemDrawRoomNumberOld(const ItemInfo& item, int listRoomNumber, RenderView& renderView)
+	{
+		bool isListRoomVisited = _rooms[listRoomNumber].Visited;
+
+		// Killed item is removed only from list of its own room.
+		if (!isListRoomVisited && (item.Flags & IFLAG_KILLED))
+			return NO_VALUE;
+
+		bool isOwnRoomVisited = (item.RoomNumber != NO_VALUE && _rooms[item.RoomNumber].Visited);
+
+		// Mirrors reflect items by room, so if both rooms are visited, reflected one has priority.
+		if (isOwnRoomVisited &&
+			!(isListRoomVisited && IsRoomReflected(renderView, listRoomNumber) && !IsRoomReflected(renderView, item.RoomNumber)))
+		{
+			return item.RoomNumber;
+		}
+
+		if (isListRoomVisited)
+			return listRoomNumber;
+
+		// Portals of inactive flipped room lead to active rooms, but its items must not be drawn.
+		if (item.RoomNumber == NO_VALUE || !g_Level.Rooms[item.RoomNumber].Active() || item.Data.is<FXInfo>())
+			return NO_VALUE;
+
+		// Bounds are only valid for objects which can be drawn.
+		const auto& rendererObject = _moveableObjects[item.ObjectNumber];
+		if (!rendererObject.has_value() || rendererObject->Hidden)
+			return NO_VALUE;
+
+		// Neither room is visited, but item may still reach through a portal into a visited one.
+		auto box = BoundingOrientedBox();
+		bool hasBox = false;
+
+		for (const auto& door : _rooms[item.RoomNumber].Doors)
+		{
+			if (!_rooms[door.RoomNumber].Visited)
+				continue;
+
+			if (!hasBox)
+			{
+				box = item.GetObb();
+				hasBox = true;
+			}
+
+			const auto& vertices = door.AbsoluteVertices;
+
+			if (box.Intersects(vertices[0], vertices[1], vertices[2]) || box.Intersects(vertices[0], vertices[2], vertices[3]))
+				return door.RoomNumber;
+		}
+
+		return NO_VALUE;
+	}
+
+	// TRIAL ONLY: Compare old and new choice for every listed item and log each difference.
+	void Renderer::CheckItemDrawRooms(RenderView& renderView)
+	{
+		_visitedDoorsRoomNumber = NO_VALUE;
+
+		// Visited rooms and those next to them.
+		auto isNear = std::vector<bool>(_rooms.size(), false);
+		for (int i = 0; i < _rooms.size(); i++)
+		{
+			isNear[i] = isNear[i] || _rooms[i].Visited;
+
+			for (const auto& door : _rooms[i].Doors)
+			{
+				if (_rooms[i].Visited)
+					isNear[door.RoomNumber] = true;
+
+				if (_rooms[door.RoomNumber].Visited)
+					isNear[i] = true;
+			}
+		}
+
+		int asked = 0;
+		int reaching = 0;
+		int differences = 0;
+		int far = 0;
+
+		for (int i = 0; i < g_Level.Rooms.size(); i++)
+		{
+			for (int itemNumber : g_Level.Rooms[i].itemNumbers)
+			{
+				const auto& item = g_Level.Items[itemNumber];
+				if (item.Status == ITEM_INVISIBLE || item.Model.Color.w < EPSILON)
+					continue;
+
+				int oldRoomNumber = GetItemDrawRoomNumberOld(item, i, renderView);
+				int newRoomNumber = GetItemDrawRoomNumber(item, i, renderView);
+				asked++;
+
+				if (newRoomNumber != NO_VALUE && newRoomNumber != i && newRoomNumber != item.RoomNumber)
+					reaching++;
+
+				// Would be lost if only lists of visited rooms and their neighbors were walked.
+				if (newRoomNumber != NO_VALUE && !isNear[i])
+				{
+					far++;
+					TENLog("TRIALFAR item " + std::to_string(itemNumber) + " " + item.Name + " list " + std::to_string(i) +
+						" own " + std::to_string(item.RoomNumber) + " drawn in " + std::to_string(newRoomNumber), LogLevel::Info);
+				}
+
+				if (oldRoomNumber != newRoomNumber)
+				{
+					differences++;
+					TENLog("TRIALDIFF item " + std::to_string(itemNumber) + " " + item.Name + " list " + std::to_string(i) +
+						" own " + std::to_string(item.RoomNumber) + " old " + std::to_string(oldRoomNumber) + " new " + std::to_string(newRoomNumber), LogLevel::Info);
+				}
+			}
+		}
+
+		TENLog("TRIALCHECK asked " + std::to_string(asked) + " reaching " + std::to_string(reaching) +
+			" far " + std::to_string(far) + " differences " + std::to_string(differences), LogLevel::Info);
 	}
 
 	void Renderer::CollectItems(short roomNumber, RenderView& renderView)

@@ -414,6 +414,8 @@ namespace TEN::Renderer
 		void CollectRooms(RenderView& renderView, bool onlyRooms);
 		const std::vector<const RendererDoor*>& GetVisitedDoors(int roomNumber);
 		int  GetItemDrawRoomNumber(const ItemInfo& item, int listRoomNumber, RenderView& renderView);
+		int  GetItemDrawRoomNumberOld(const ItemInfo& item, int listRoomNumber, RenderView& renderView); // TRIAL ONLY.
+		void CheckItemDrawRooms(RenderView& renderView); // TRIAL ONLY.
 		void CollectItems(short roomNumber, RenderView& renderView);
 		void CollectStatics(short roomNumber, RenderView& renderView);
 		void CollectLights(const Vector3& pos, float radius, int roomNumber, int prevRoomNumber, bool prioritizeShadowLight, bool useCachedRoomLights, std::vector<RendererLightNode>* roomsLights, std::vector<RendererLight*>* outputLights);
