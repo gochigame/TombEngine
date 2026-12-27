@@ -1,4 +1,7 @@
 #include "framework.h"
+
+#include <intrin.h>
+
 #include "Renderer/Renderer.h"
 #include "Game/Animation/Animation.h"
 #include "Game/camera.h"
@@ -29,6 +32,28 @@ using namespace TEN::Utils;
 namespace TEN::Renderer
 {
 	using TEN::Memory::LinearArrayBuffer;
+
+	// TRIAL ONLY: Cost of collecting moveables, every frame. Not for release.
+	// Processor ticks instead of clock, because old engine calls CollectItems() once for each visited room.
+	struct ItemCost
+	{
+		static constexpr int BATCH = 10;
+
+		unsigned long long Ticks = 0;
+		unsigned long long Decide = 0;
+		unsigned long long BatchTicks = __rdtsc();
+		std::chrono::steady_clock::time_point BatchTime = std::chrono::steady_clock::now();
+		std::vector<unsigned long long> Frames = {};
+	};
+	static ItemCost TrialCost;
+
+	struct ItemCostTimer
+	{
+		unsigned long long& Sum;
+		unsigned long long	Start = __rdtsc();
+
+		~ItemCostTimer() { Sum += __rdtsc() - Start; }
+	};
 
 	void Renderer::CollectRooms(RenderView& renderView, bool onlyRooms)
 	{
@@ -86,8 +111,62 @@ namespace TEN::Renderer
 		{
 			_itemCollectionNumber++;
 
-			for (int i = 0; i < g_Level.Rooms.size(); i++)
-				CollectItems(i, renderView);
+			{
+				auto trialTimer = ItemCostTimer{ TrialCost.Ticks };
+
+				for (int i = 0; i < g_Level.Rooms.size(); i++)
+					CollectItems(i, renderView);
+			}
+
+			// Once a batch, the choice of room alone, for all listed items. It has no effects.
+			if (TrialCost.Frames.empty())
+			{
+				static volatile int trialSink = 0;
+				int trialSum = 0;
+
+				{
+					auto trialTimer = ItemCostTimer{ TrialCost.Decide };
+
+					for (int i = 0; i < g_Level.Rooms.size(); i++)
+					{
+						for (int itemNumber : g_Level.Rooms[i].itemNumbers)
+						{
+							const auto& item = g_Level.Items[itemNumber];
+							if (item.Status != ITEM_INVISIBLE && item.Model.Color.w >= EPSILON)
+								trialSum += GetItemDrawRoomNumber(item, i, renderView);
+						}
+					}
+				}
+
+				trialSink = trialSum;
+			}
+		}
+
+		// TRIAL ONLY: Log each frame's cost, a line for every batch.
+		TrialCost.Frames.push_back(TrialCost.Ticks);
+		TrialCost.Ticks = 0;
+
+		if (TrialCost.Frames.size() == ItemCost::BATCH)
+		{
+			auto time = std::chrono::steady_clock::now();
+			auto ticks = __rdtsc();
+			double ticksPerUs = (ticks - TrialCost.BatchTicks) / std::chrono::duration<double, std::micro>(time - TrialCost.BatchTime).count();
+
+			int itemCount = 0;
+			for (const auto* room : renderView.RoomsToDraw)
+				itemCount += (int)room->ItemsToDraw.size();
+
+			auto line = "TRIALCOST rooms " + std::to_string(renderView.RoomsToDraw.size()) + " items " + std::to_string(itemCount) +
+				" mhz " + std::to_string(ticksPerUs) + " decide " + std::to_string(TrialCost.Decide / ticksPerUs) + " us";
+			for (auto frame : TrialCost.Frames)
+				line += " " + std::to_string(frame / ticksPerUs);
+
+			TENLog(line, LogLevel::Info);
+
+			TrialCost.Frames.clear();
+			TrialCost.Decide = 0;
+			TrialCost.BatchTime = time;
+			TrialCost.BatchTicks = ticks;
 		}
 
 		// Collect fog bulbs.
