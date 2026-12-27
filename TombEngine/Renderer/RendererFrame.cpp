@@ -30,7 +30,7 @@ namespace TEN::Renderer
 {
 	using TEN::Memory::LinearArrayBuffer;
 
-	void Renderer::CollectRooms(RenderView& renderView, bool onlyRooms)
+	void Renderer::CollectRooms(RenderView& renderView, bool onlyRooms, const Vector4& viewPort)
 	{
 		constexpr auto VIEW_PORT = Vector4(-1.0f, -1.0f, 1.0f, 1.0f);
 
@@ -55,7 +55,7 @@ namespace TEN::Renderer
 			}
 		}
 
-		GetVisibleRooms(NO_VALUE, renderView.Camera.RoomNumber, VIEW_PORT, false, 0, onlyRooms, renderView);
+		GetVisibleRooms(NO_VALUE, renderView.Camera.RoomNumber, viewPort, false, 0, onlyRooms, renderView);
 
 		_invalidateCache = false;
 
@@ -354,6 +354,9 @@ namespace TEN::Renderer
 		room->ViewPort.z = std::max(room->ViewPort.z, viewPort.z);
 		room->ViewPort.w = std::max(room->ViewPort.w, viewPort.w);
 
+		// The view behind a mirror's pane has its own position.
+		auto viewPos = (&renderView == &_gameCamera) ? Vector3(Camera.pos.x, Camera.pos.y, Camera.pos.z) : renderView.Camera.WorldPosition;
+
 		Vector4 clipPort;
 		for (int i = 0; i < room->Doors.size(); i++)
 		{
@@ -365,9 +368,9 @@ namespace TEN::Renderer
 			if (!door->Visited)
 			{
 				door->CameraToDoor = Vector3(
-					Camera.pos.x - (door->AbsoluteVertices[0].x),
-					Camera.pos.y - (door->AbsoluteVertices[0].y),
-					Camera.pos.z - (door->AbsoluteVertices[0].z));
+					viewPos.x - (door->AbsoluteVertices[0].x),
+					viewPos.y - (door->AbsoluteVertices[0].y),
+					viewPos.z - (door->AbsoluteVertices[0].z));
 				door->CameraToDoor.Normalize();
 			}
 

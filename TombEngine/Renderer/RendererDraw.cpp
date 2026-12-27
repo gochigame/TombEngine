@@ -2163,6 +2163,91 @@ namespace TEN::Renderer
 		ClearShadowMap();
 	}
 
+	void Renderer::BindSceneState()
+	{
+		// Bind constant buffers.
+		BindConstantBuffer(ShaderStage::VertexShader, ConstantBufferRegister::Camera, _cbCameraMatrices.get());
+		BindConstantBuffer(ShaderStage::VertexShader, ConstantBufferRegister::PerDraw, _cbPerDraw.get());
+		BindConstantBuffer(ShaderStage::VertexShader, ConstantBufferRegister::Objects, _cbObjects.get());
+		BindConstantBuffer(ShaderStage::VertexShader, ConstantBufferRegister::ShadowLight, _cbShadowMap.get());
+		BindConstantBuffer(ShaderStage::VertexShader, ConstantBufferRegister::Room, _cbRoom.get());
+		BindConstantBuffer(ShaderStage::VertexShader, ConstantBufferRegister::Sprites, _cbInstancedSpriteBuffer.get());
+		BindConstantBuffer(ShaderStage::VertexShader, ConstantBufferRegister::PostProcess, _cbPostProcessBuffer.get());
+		BindConstantBuffer(ShaderStage::VertexShader, ConstantBufferRegister::Sky, _cbSky.get());
+
+		BindConstantBuffer(ShaderStage::PixelShader, ConstantBufferRegister::Camera, _cbCameraMatrices.get());
+		BindConstantBuffer(ShaderStage::PixelShader, ConstantBufferRegister::PerDraw, _cbPerDraw.get());
+		BindConstantBuffer(ShaderStage::PixelShader, ConstantBufferRegister::Objects, _cbObjects.get());
+		BindConstantBuffer(ShaderStage::PixelShader, ConstantBufferRegister::ShadowLight, _cbShadowMap.get());
+		BindConstantBuffer(ShaderStage::PixelShader, ConstantBufferRegister::Room, _cbRoom.get());
+		BindConstantBuffer(ShaderStage::PixelShader, ConstantBufferRegister::Sprites, _cbInstancedSpriteBuffer.get());
+		BindConstantBuffer(ShaderStage::PixelShader, ConstantBufferRegister::PostProcess, _cbPostProcessBuffer.get());
+		BindConstantBuffer(ShaderStage::PixelShader, ConstantBufferRegister::Sky, _cbSky.get());
+
+		_graphicsDevice->BindStructuredBuffer(ShaderStage::VertexShader, TextureRegister::AnimatedFrames, _animatedFramesBuffer.get());
+		_graphicsDevice->BindStructuredBuffer(ShaderStage::PixelShader, TextureRegister::AnimatedFrames, _animatedFramesBuffer.get());
+
+		// Reset GPU state.
+		SetBlendMode(BlendMode::Opaque, true);
+		SetDepthState(DepthState::Write, true);
+		SetCullMode(CullMode::CounterClockwise, true);
+
+		BindMaterial(0, true);
+
+		_stPerDraw.Animated = 0;
+        InvalidatePerDrawBuffer();
+
+		// Set up vertex parameters.
+		_graphicsDevice->SetInputLayout(_vertexInputLayout.get());
+		_graphicsDevice->SetPrimitiveType(PrimitiveType::TriangleList);
+	}
+
+	void Renderer::UpdateCameraConstantBuffer(RenderView& view, bool ambientOcclusion)
+	{
+		// Camera constant buffer contains matrices, camera position, fog values, and other things shared for all shaders.
+		auto& level = *g_GameFlow->GetLevel(CurrentLevel);
+		auto cameraConstantBuffer = CCameraMatrixBuffer{};
+		view.FillConstantBuffer(cameraConstantBuffer);
+		cameraConstantBuffer.Frame = GlobalCounter;
+		cameraConstantBuffer.InterpolatedFrame = (float)GlobalCounter + GetInterpolationFactor();
+		cameraConstantBuffer.RefreshRate = _graphicsDevice->GetRefreshRate();
+		cameraConstantBuffer.CameraUnderwater = g_Level.Rooms[cameraConstantBuffer.RoomNumber].flags & ENV_FLAG_WATER;
+		cameraConstantBuffer.DualParaboloidView = Matrix::CreateLookAt(_gameCamera.Camera.WorldPosition, _gameCamera.Camera.WorldPosition + Vector3(0, -1024, 0), Vector3::UnitX);
+		cameraConstantBuffer.Gamma = g_Configuration.Gamma;
+
+		if (level.GetFogMaxDistance() > 0)
+		{
+			auto fogColor = level.GetFogColor();
+			cameraConstantBuffer.FogColor = Vector4(fogColor.GetR() / 255.0f, fogColor.GetG() / 255.0f, fogColor.GetB() / 255.0f, 1.0f);
+			cameraConstantBuffer.FogMinDistance = level.GetFogMinDistance();
+			cameraConstantBuffer.FogMaxDistance = level.GetFogMaxDistance();
+		}
+		else
+		{
+			cameraConstantBuffer.FogMaxDistance = 0.0f;
+			cameraConstantBuffer.FogColor = Vector4::Zero;
+		}
+
+		cameraConstantBuffer.AmbientOcclusion = ambientOcclusion ? 1 : 0;
+		cameraConstantBuffer.AmbientOcclusionExponent = 2;
+
+		// Set fog bulbs.
+		cameraConstantBuffer.NumFogBulbs = (int)view.FogBulbsToDraw.size();
+		for (int i = 0; i < view.FogBulbsToDraw.size(); i++)
+		{
+			cameraConstantBuffer.FogBulbs[i].Position = view.FogBulbsToDraw[i].Position;
+			cameraConstantBuffer.FogBulbs[i].Density = view.FogBulbsToDraw[i].Density * (CLICK(1) / view.FogBulbsToDraw[i].Radius);
+			cameraConstantBuffer.FogBulbs[i].SquaredRadius = SQUARE(view.FogBulbsToDraw[i].Radius);
+			cameraConstantBuffer.FogBulbs[i].Color = view.FogBulbsToDraw[i].Color;
+			cameraConstantBuffer.FogBulbs[i].SquaredCameraToFogBulbDistance = SQUARE(view.FogBulbsToDraw[i].Distance);
+			cameraConstantBuffer.FogBulbs[i].FogBulbToCameraVector = view.FogBulbsToDraw[i].FogBulbToCameraVector;
+		}
+
+		cameraConstantBuffer.Hemisphere = 0;
+
+		UpdateConstantBuffer(&cameraConstantBuffer, _cbCameraMatrices.get());
+	}
+
 	void Renderer::RenderScene(IRenderSurface2D* renderTarget, RenderView& view, SceneRenderMode renderMode)
 	{
 		using ns = std::chrono::nanoseconds;
@@ -2174,13 +2259,14 @@ namespace TEN::Renderer
 		// decided once here.
 		_graphicsDevice->BindSamplers(g_GameFlow->IsPointFilterEnabled());
 
-		auto& level = *g_GameFlow->GetLevel(CurrentLevel);
 		const auto& effectSettings = g_GameFlow->GetSettings()->Effects;
 		_stRoom.WaterEffectStrength = std::clamp(effectSettings.WaterEffectStrength, 0.0f, 1.0f);
 		_stRoom.WaterEffectDepth = std::max(effectSettings.WaterEffectDepth, 1.0f);
 
 		// Prepare scene to draw.
 		auto time1 = std::chrono::high_resolution_clock::now();
+		BindSceneState();
+		DrawMirrorPanes(view);
 		CollectMirrors(view);
 		CollectRooms(view, false);
 		auto time = std::chrono::high_resolution_clock::now();
@@ -2229,41 +2315,7 @@ namespace TEN::Renderer
 		_timeUpdate = (std::chrono::duration_cast<ns>(time2 - time1)).count() / 1000000;
 		time1 = time2;
 
-		// Bind constant buffers.
-		BindConstantBuffer(ShaderStage::VertexShader, ConstantBufferRegister::Camera, _cbCameraMatrices.get());
-		BindConstantBuffer(ShaderStage::VertexShader, ConstantBufferRegister::PerDraw, _cbPerDraw.get());
-		BindConstantBuffer(ShaderStage::VertexShader, ConstantBufferRegister::Objects, _cbObjects.get());
-		BindConstantBuffer(ShaderStage::VertexShader, ConstantBufferRegister::ShadowLight, _cbShadowMap.get());
-		BindConstantBuffer(ShaderStage::VertexShader, ConstantBufferRegister::Room, _cbRoom.get());
-		BindConstantBuffer(ShaderStage::VertexShader, ConstantBufferRegister::Sprites, _cbInstancedSpriteBuffer.get());
-		BindConstantBuffer(ShaderStage::VertexShader, ConstantBufferRegister::PostProcess, _cbPostProcessBuffer.get());
-		BindConstantBuffer(ShaderStage::VertexShader, ConstantBufferRegister::Sky, _cbSky.get());
-
-		BindConstantBuffer(ShaderStage::PixelShader, ConstantBufferRegister::Camera, _cbCameraMatrices.get());
-		BindConstantBuffer(ShaderStage::PixelShader, ConstantBufferRegister::PerDraw, _cbPerDraw.get());
-		BindConstantBuffer(ShaderStage::PixelShader, ConstantBufferRegister::Objects, _cbObjects.get());
-		BindConstantBuffer(ShaderStage::PixelShader, ConstantBufferRegister::ShadowLight, _cbShadowMap.get());
-		BindConstantBuffer(ShaderStage::PixelShader, ConstantBufferRegister::Room, _cbRoom.get());
-		BindConstantBuffer(ShaderStage::PixelShader, ConstantBufferRegister::Sprites, _cbInstancedSpriteBuffer.get());
-		BindConstantBuffer(ShaderStage::PixelShader, ConstantBufferRegister::PostProcess, _cbPostProcessBuffer.get());
-		BindConstantBuffer(ShaderStage::PixelShader, ConstantBufferRegister::Sky, _cbSky.get());
-
-		_graphicsDevice->BindStructuredBuffer(ShaderStage::VertexShader, TextureRegister::AnimatedFrames, _animatedFramesBuffer.get());
-		_graphicsDevice->BindStructuredBuffer(ShaderStage::PixelShader, TextureRegister::AnimatedFrames, _animatedFramesBuffer.get());
-
-		// Reset GPU state.
-		SetBlendMode(BlendMode::Opaque, true);
-		SetDepthState(DepthState::Write, true);
-		SetCullMode(CullMode::CounterClockwise, true);
-
-		BindMaterial(0, true);
-
-		_stPerDraw.Animated = 0;
-        InvalidatePerDrawBuffer();
-
-		// Set up vertex parameters.
-		_graphicsDevice->SetInputLayout(_vertexInputLayout.get());
-		_graphicsDevice->SetPrimitiveType(PrimitiveType::TriangleList);
+		BindSceneState();
 
 		// Draw skybox to paraboloid
 		DrawHorizonAndSkyForReflections(view);
@@ -2284,47 +2336,7 @@ namespace TEN::Renderer
 		_graphicsDevice->SetViewport(view.Viewport);
 		_graphicsDevice->SetScissor(view.Viewport);
 
-		// Camera constant buffer contains matrices, camera position, fog values, and other things shared for all shaders.
-		auto cameraConstantBuffer = CCameraMatrixBuffer{};
-		view.FillConstantBuffer(cameraConstantBuffer);
-		cameraConstantBuffer.Frame = GlobalCounter;
-		cameraConstantBuffer.InterpolatedFrame = (float)GlobalCounter + GetInterpolationFactor();
-		cameraConstantBuffer.RefreshRate = _graphicsDevice->GetRefreshRate();
-		cameraConstantBuffer.CameraUnderwater = g_Level.Rooms[cameraConstantBuffer.RoomNumber].flags & ENV_FLAG_WATER;
-		cameraConstantBuffer.DualParaboloidView = Matrix::CreateLookAt(_gameCamera.Camera.WorldPosition, _gameCamera.Camera.WorldPosition + Vector3(0, -1024, 0), Vector3::UnitX);
-		cameraConstantBuffer.Gamma = g_Configuration.Gamma;
-
-		if (level.GetFogMaxDistance() > 0)
-		{
-			auto fogColor = level.GetFogColor();
-			cameraConstantBuffer.FogColor = Vector4(fogColor.GetR() / 255.0f, fogColor.GetG() / 255.0f, fogColor.GetB() / 255.0f, 1.0f);
-			cameraConstantBuffer.FogMinDistance = level.GetFogMinDistance();
-			cameraConstantBuffer.FogMaxDistance = level.GetFogMaxDistance();
-		}
-		else
-		{
-			cameraConstantBuffer.FogMaxDistance = 0.0f;
-			cameraConstantBuffer.FogColor = Vector4::Zero;
-		}
-
-		cameraConstantBuffer.AmbientOcclusion = (g_GameFlow->GetSettings()->Graphics.AmbientOcclusion && g_Configuration.EnableAmbientOcclusion) ? 1 : 0;
-		cameraConstantBuffer.AmbientOcclusionExponent = 2;
-
-		// Set fog bulbs.
-		cameraConstantBuffer.NumFogBulbs = (int)view.FogBulbsToDraw.size();
-		for (int i = 0; i < view.FogBulbsToDraw.size(); i++)
-		{
-			cameraConstantBuffer.FogBulbs[i].Position = view.FogBulbsToDraw[i].Position;
-			cameraConstantBuffer.FogBulbs[i].Density = view.FogBulbsToDraw[i].Density * (CLICK(1) / view.FogBulbsToDraw[i].Radius);
-			cameraConstantBuffer.FogBulbs[i].SquaredRadius = SQUARE(view.FogBulbsToDraw[i].Radius);
-			cameraConstantBuffer.FogBulbs[i].Color = view.FogBulbsToDraw[i].Color;
-			cameraConstantBuffer.FogBulbs[i].SquaredCameraToFogBulbDistance = SQUARE(view.FogBulbsToDraw[i].Distance);
-			cameraConstantBuffer.FogBulbs[i].FogBulbToCameraVector = view.FogBulbsToDraw[i].FogBulbToCameraVector;
-		}
-
-		cameraConstantBuffer.Hemisphere = 0;
-
-		UpdateConstantBuffer(&cameraConstantBuffer, _cbCameraMatrices.get());
+		UpdateCameraConstantBuffer(view, g_GameFlow->GetSettings()->Graphics.AmbientOcclusion && g_Configuration.EnableAmbientOcclusion);
 
 		// Draw horizon and sky.
 		DrawHorizonAndSky(_renderTarget->GetDepthTarget(), view);
@@ -2359,6 +2371,7 @@ namespace TEN::Renderer
 		_graphicsDevice->BindRenderTarget(_renderTarget->GetRenderTarget(), _renderTarget->GetDepthTarget());
 
 		DoRenderPass(RendererPass::Opaque, view, true);
+		DrawMirrorPanePictures();
 		DoRenderPass(RendererPass::Additive, view, true);
 		DoRenderPass(RendererPass::Distortion, view, true);
 

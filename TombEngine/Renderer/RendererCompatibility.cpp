@@ -376,6 +376,8 @@ namespace TEN::Renderer
 
 		TENLog("Preparing room data...", LogLevel::Info);
 
+		InitializeMirrorPanes();
+
 		for (int i = 0; i < g_Level.Rooms.size(); i++)
 		{
 			auto& room = g_Level.Rooms[i];
