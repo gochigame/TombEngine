@@ -16,6 +16,9 @@ TombEngine releases are located in this repository (alongside with Tomb Editor):
 * Added video recording. Ctrl+F12 starts and stops it, and uncompressed MKV files with sound are saved to the `Recordings` directory.
   * Maximum size and frame rate are set by the `-record 1280x720@30` command line argument (this is also the default).
 
+* Added mirrors which need no space behind them. If all reflection options of a mirror are off, faces of its room in the mirror plane show the reflection.
+  * They reflect the room, neighbor rooms, the player, moveables, statics and the sky, but no sprites. Up to 4 are drawn in a frame.
+
 ### Bug fixes
 
 * Fixed freeze in levels with rings of portals or many branching portals.

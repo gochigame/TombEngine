@@ -290,6 +290,7 @@ namespace TEN::Renderer
 		SAFE_DELETE(_postProcessRenderTarget[0]);
 		SAFE_DELETE(_postProcessRenderTarget[1]);
 		SAFE_DELETE(_dumpScreenRenderTarget);
+		_mirrorRenderTargets.clear();
 		SAFE_DELETE(_shadowMap);
 		SAFE_DELETE(_depthRenderTarget);
 		SAFE_DELETE(_normalsAndMaterialIndexRenderTarget);

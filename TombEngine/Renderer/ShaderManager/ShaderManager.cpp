@@ -109,6 +109,7 @@ namespace TEN::Renderer::Utils
 		Load(Shader::Items, "Objects", "", ShaderType::PixelAndVertex, {});
 		Load(Shader::Sky, "Sky", "", ShaderType::PixelAndVertex, {});
 		Load(Shader::Solid, "Solid", "", ShaderType::PixelAndVertex, {});
+		Load(Shader::MirrorPane, "MirrorPane", "", ShaderType::PixelAndVertex, {});
 		Load(Shader::Inventory, "Inventory", "", ShaderType::PixelAndVertex, {});
 
 		Load(Shader::FullScreenQuad, "FullScreenQuad", "", ShaderType::PixelAndVertex, {});

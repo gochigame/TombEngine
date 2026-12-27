@@ -470,6 +470,7 @@ enum class Shader
 	InstancedSprites,
 	Sky,
 	Solid,
+	MirrorPane,
 	Inventory,
 	FullScreenQuad,
 	ShadowMap,

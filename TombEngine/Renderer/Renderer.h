@@ -344,6 +344,9 @@ namespace TEN::Renderer
 		// Special effects
 		RendererMirror* _currentMirror = nullptr;
 
+		std::vector<RendererMirrorPane>				   _mirrorPanes			= {};
+		std::vector<std::unique_ptr<IRenderSurface2D>> _mirrorRenderTargets = {};
+
 		// Static batching
 
 		struct StaticBatch
@@ -408,7 +411,7 @@ namespace TEN::Renderer
 		bool CheckPortal(short parentRoomNumber, RendererDoor* door, Vector4 viewPort, Vector4* clipPort, RenderView& renderView);
 		void GetVisibleRooms(short from, short to, Vector4 viewPort, bool water, int count, bool onlyRooms, RenderView& renderView);
 		void CollectMirrors(RenderView& renderView);
-		void CollectRooms(RenderView& renderView, bool onlyRooms);
+		void CollectRooms(RenderView& renderView, bool onlyRooms, const Vector4& viewPort = Vector4(-1.0f, -1.0f, 1.0f, 1.0f));
 		void CollectItems(short roomNumber, RenderView& renderView);
 		void CollectStatics(short roomNumber, RenderView& renderView);
 		void CollectLights(const Vector3& pos, float radius, int roomNumber, int prevRoomNumber, bool prioritizeShadowLight, bool useCachedRoomLights, std::vector<RendererLightNode>* roomsLights, std::vector<RendererLight*>* outputLights);
@@ -533,6 +536,12 @@ namespace TEN::Renderer
 		void ClassifyMaterials();
 		bool IsStaticBatched(int objectNumber);
 		void PrepareStaticBatches(RenderView& view);
+		void InitializeMirrorPanes();
+		void DrawMirrorPanes(RenderView& view);
+		void DrawSceneBehindPane(const RendererMirrorPane& pane, IRenderSurface2D& target, const RenderView& view);
+		void DrawMirrorPanePictures();
+		void BindSceneState();
+		void UpdateCameraConstantBuffer(RenderView& view, bool ambientOcclusion);
 		void DrawStaticBatches(RendererPass rendererPass);
 		void CollectSortedBucket(RenderView& view, const RendererSortableObject& object, const Matrix* world, const Vector3& cameraPosition);
 		void CollectSortedSprite(RenderView& view, const RendererSortableObject& object, int distance);
