@@ -656,7 +656,7 @@ namespace TEN::Renderer
 		int asked = 0;
 		int reaching = 0;
 		int differences = 0;
-		int far = 0;
+		int distant = 0;
 
 		for (int i = 0; i < g_Level.Rooms.size(); i++)
 		{
@@ -676,7 +676,7 @@ namespace TEN::Renderer
 				// Would be lost if only lists of visited rooms and their neighbors were walked.
 				if (newRoomNumber != NO_VALUE && !isNear[i])
 				{
-					far++;
+					distant++;
 					TENLog("TRIALFAR item " + std::to_string(itemNumber) + " " + item.Name + " list " + std::to_string(i) +
 						" own " + std::to_string(item.RoomNumber) + " drawn in " + std::to_string(newRoomNumber), LogLevel::Info);
 				}
@@ -691,7 +691,7 @@ namespace TEN::Renderer
 		}
 
 		TENLog("TRIALCHECK asked " + std::to_string(asked) + " reaching " + std::to_string(reaching) +
-			" far " + std::to_string(far) + " differences " + std::to_string(differences), LogLevel::Info);
+			" far " + std::to_string(distant) + " differences " + std::to_string(differences), LogLevel::Info);
 	}
 
 	void Renderer::CollectItems(short roomNumber, RenderView& renderView)
