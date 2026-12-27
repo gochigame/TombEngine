@@ -103,7 +103,43 @@ namespace TEN::Renderer::Native::DirectX11
 			" (" + BytesToMBString(vramSize) + " MB)");
 	}
 
-	DX11Texture2D::DX11Texture2D(ID3D11Device* device, int dataSize, unsigned char* data)
+	static bool IsDDS(const unsigned char* data)
+	{
+		return (data[0] == 0x44 && data[1] == 0x44 && data[2] == 0x53);
+	}
+
+	ComPtr<ID3D11Texture2D> DX11Texture2D::Decode(ID3D11Device* device, int dataSize, const unsigned char* data)
+	{
+		if (IsDDS(data))
+			return nullptr;
+
+		HRESULT comRes = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+
+		ComPtr<ID3D11Resource> resource;
+		CreateWICTextureFromMemoryEx(
+			device, data, dataSize, 0,
+			D3D11_USAGE_STAGING, 0, D3D11_CPU_ACCESS_READ, 0, WIC_LOADER_DEFAULT,
+			resource.GetAddressOf(), nullptr);
+
+		if (SUCCEEDED(comRes))
+			CoUninitialize();
+
+		ComPtr<ID3D11Texture2D> texture;
+		if (resource == nullptr || FAILED(resource.As(&texture)))
+			return nullptr;
+
+		// DirectXTK makes no mipmaps, or uses another format, if the device can't generate them for this one.
+		D3D11_TEXTURE2D_DESC desc;
+		texture->GetDesc(&desc);
+
+		UINT support = 0;
+		if (FAILED(device->CheckFormatSupport(desc.Format, &support)) || !(support & D3D11_FORMAT_SUPPORT_MIP_AUTOGEN))
+			return nullptr;
+
+		return texture;
+	}
+
+	DX11Texture2D::DX11Texture2D(ID3D11Device* device, int dataSize, unsigned char* data, ID3D11Texture2D* decoded)
 	{
 		HRESULT res;
 
@@ -111,7 +147,7 @@ namespace TEN::Renderer::Native::DirectX11
 		ID3D11DeviceContext* context = nullptr;
 		device->GetImmediateContext(&context);
 
-		if (data[0] == 0x44 && data[1] == 0x44 && data[2] == 0x53)
+		if (IsDDS(data))
 		{
 			// DDS texture (mipmaps are pre-authored by the level editor).
 			res = CreateDDSTextureFromMemory(
@@ -121,6 +157,28 @@ namespace TEN::Renderer::Native::DirectX11
 				resource.GetAddressOf(),
 				_shaderResourceView.GetAddressOf());
 			throwIfFailed(res, device, "CreateDDSTextureFromMemory (" + std::to_string(dataSize) + " bytes):");
+		}
+		else if (decoded != nullptr)
+		{
+			// PNG texture decoded ahead (mipmaps generated on GPU).
+			D3D11_TEXTURE2D_DESC desc;
+			decoded->GetDesc(&desc);
+			desc.MipLevels = 0;
+			desc.Usage = D3D11_USAGE_DEFAULT;
+			desc.BindFlags = D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_RENDER_TARGET;
+			desc.CPUAccessFlags = 0;
+			desc.MiscFlags = D3D11_RESOURCE_MISC_GENERATE_MIPS;
+
+			ComPtr<ID3D11Texture2D> texture;
+			res = device->CreateTexture2D(&desc, nullptr, texture.GetAddressOf());
+			throwIfFailed(res, device, "CreateTexture2D (" + std::to_string(dataSize) + " bytes):");
+
+			res = device->CreateShaderResourceView(texture.Get(), nullptr, _shaderResourceView.GetAddressOf());
+			throwIfFailed(res, device, "CreateSRV for Texture2D (" + std::to_string(dataSize) + " bytes):");
+
+			context->CopySubresourceRegion(texture.Get(), 0, 0, 0, 0, decoded, 0, nullptr);
+			context->GenerateMips(_shaderResourceView.Get());
+			resource = texture;
 		}
 		else
 		{

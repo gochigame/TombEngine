@@ -126,9 +126,43 @@ namespace TEN::Renderer::Native::DirectX11
 
 	std::unique_ptr<ITexture2D> DX11GraphicsDevice::CreateTexture2DFromFileInMemory(int dataSize, unsigned char* data)
 	{
-		auto texture = std::make_unique<DX11Texture2D>(_device.Get(), dataSize, data);
+		ComPtr<ID3D11Texture2D> decoded;
+		if (!_decodingFiles.empty() && _decodingFiles.front().first == data)
+		{
+			decoded = _decodingFiles.front().second.get();
+			_decodingFiles.pop_front();
+		}
+
+		auto texture = std::make_unique<DX11Texture2D>(_device.Get(), dataSize, data, decoded.Get());
 		_context->Flush();
+
+		decoded.Reset();
+		StartDecoding();
 		return texture;
+	}
+
+	std::shared_ptr<void> DX11GraphicsDevice::DecodeAhead(std::deque<std::pair<const unsigned char*, int>> files)
+	{
+		// Destroying the futures waits for their threads.
+		auto handle = std::shared_ptr<void>(this, [this](void*) { _filesToDecode.clear(); _decodingFiles.clear(); });
+
+		_filesToDecode = std::move(files);
+		StartDecoding();
+		return handle;
+	}
+
+	void DX11GraphicsDevice::StartDecoding()
+	{
+		// A texture of 4096x4096 takes 64 MB, so no more are held than there are threads.
+		constexpr auto THREAD_COUNT_MAX = 4;
+
+		int threadCount = std::clamp((int)std::thread::hardware_concurrency() - 1, 1, THREAD_COUNT_MAX);
+		while (!_filesToDecode.empty() && _decodingFiles.size() < threadCount)
+		{
+			auto [data, dataSize] = _filesToDecode.front();
+			_filesToDecode.pop_front();
+			_decodingFiles.emplace_back(data, std::async(std::launch::async, DX11Texture2D::Decode, _device.Get(), dataSize, data));
+		}
 	}
 
 	std::unique_ptr<ITexture3D> DX11GraphicsDevice::CreateTexture3D(int width, int height, int depth, SurfaceFormat format, const void* data)

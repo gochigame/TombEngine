@@ -16,6 +16,8 @@ TombEngine releases are located in this repository (alongside with Tomb Editor):
 * Added video recording. Ctrl+F12 starts and stops it, and uncompressed MKV files with sound are saved to the `Recordings` directory.
   * Maximum size and frame rate are set by the `-record 1280x720@30` command line argument (this is also the default).
 
+* Level textures in PNG format are decoded on several threads, which shortens loading. The `Flow.Settings.System.multithreaded` setting turns this off.
+
 ### Bug fixes
 
 * Fixed freeze in levels with rings of portals or many branching portals.

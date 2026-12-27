@@ -38,6 +38,11 @@ namespace TEN::Renderer::Native::DirectX11
 		ComPtr<ID3D11DeviceContext> _context = nullptr;
 		ComPtr<IDXGISwapChain> _swapChain = nullptr;
 
+		// Level textures decoded ahead.
+		std::deque<std::pair<const unsigned char*, int>> _filesToDecode;
+		std::deque<std::pair<const unsigned char*, std::future<ComPtr<ID3D11Texture2D>>>> _decodingFiles;
+		void StartDecoding();
+
 		std::unique_ptr<CommonStates> _renderStates = nullptr;
 
 		ComPtr <ID3D11SamplerState> _pointWrapSamplerState = nullptr;
@@ -120,6 +125,7 @@ namespace TEN::Renderer::Native::DirectX11
 		std::unique_ptr<ITexture2D> CreateTexture2D(int width, int height, SurfaceFormat format, void* data, bool isDynamic = false) override;
 		std::unique_ptr<ITexture2D> CreateTexture2DFromFile(const std::string fileName) override;
 		std::unique_ptr<ITexture2D> CreateTexture2DFromFileInMemory(int dataSize, unsigned char* data) override;
+		std::shared_ptr<void> DecodeAhead(std::deque<std::pair<const unsigned char*, int>> files) override;
 		std::unique_ptr<ITexture3D> CreateTexture3D(int width, int height, int depth, SurfaceFormat format, const void* data) override;
 		
 		void SetBlendMode(BlendMode blendMode) override;
