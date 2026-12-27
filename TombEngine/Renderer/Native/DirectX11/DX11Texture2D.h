@@ -38,7 +38,11 @@ namespace TEN::Renderer::Native::DirectX11
 
 		DX11Texture2D(ID3D11Device* device, int width, int height, DXGI_FORMAT format, void* data, bool isDynamic = false);
 		DX11Texture2D(ID3D11Device* device, const std::string& fileName);
-		DX11Texture2D(ID3D11Device* device, int dataSize, unsigned char* data);
+		DX11Texture2D(ID3D11Device* device, int dataSize, unsigned char* data, ID3D11Texture2D* decoded);
+
+		// Decodes a file into a staging texture without mipmaps. May run on any thread, since it uses no device context.
+		// Returns null if the file must be loaded without it, which also reports errors.
+		static ComPtr<ID3D11Texture2D> Decode(ID3D11Device* device, int dataSize, const unsigned char* data);
 	};
 }
 

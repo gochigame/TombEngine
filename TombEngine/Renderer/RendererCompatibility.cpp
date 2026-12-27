@@ -54,6 +54,28 @@ namespace TEN::Renderer
 
 		TENLog("Allocated renderer object memory.", LogLevel::Info);
 
+		// Files in the order in which the textures are created below.
+		auto files = std::deque<std::pair<const unsigned char*, int>>{};
+		auto addFile = [&files](const std::vector<unsigned char>& data)
+		{
+			if (!data.empty())
+				files.emplace_back(data.data(), (int)data.size());
+		};
+
+		for (const auto* textures : { &g_Level.AnimatedTextures, &g_Level.RoomTextures, &g_Level.MoveablesTextures, &g_Level.StaticsTextures })
+			for (const auto& texture : *textures)
+				for (const auto* data : { &texture.colorMapData, &texture.normalMapData, &texture.ORSHMapData, &texture.emissiveMapData })
+					addFile(*data);
+
+		for (const auto& texture : g_Level.SpritesTextures)
+			addFile(texture.colorMapData);
+
+		addFile(g_Level.SkyTexture.colorMapData);
+
+		std::shared_ptr<void> decoding;
+		if (g_GameFlow->GetSettings()->System.Multithreaded)
+			decoding = _graphicsDevice->DecodeAhead(std::move(files));
+
 		_animatedTextures.resize(g_Level.AnimatedTextures.size());
 		for (int i = 0; i < g_Level.AnimatedTextures.size(); i++)
 		{
