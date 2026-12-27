@@ -34,6 +34,11 @@ namespace TEN::Renderer::Graphics
 	class IGraphicsDevice
 	{
 	public:
+		// TRIAL ONLY: Mark 0 starts frame, 1 ends mirror panes, 2 ends frame. Times are -1 while not known.
+		virtual void TrialMark(int mark) {}
+		double TrialPanesUs = -1.0;
+		double TrialFrameUs = -1.0;
+
 		virtual std::unique_ptr<IVertexBuffer> CreateVertexBuffer(int numVertices, int vertexSize, void* data) = 0;
 		virtual void UpdateVertexBuffer(IVertexBuffer* vertexBuffer, int startVertex, int count, void* data) = 0;
 		virtual void BindVertexBuffer(IVertexBuffer* vertexBuffer) = 0;
