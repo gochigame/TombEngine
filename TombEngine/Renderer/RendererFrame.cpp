@@ -429,7 +429,27 @@ namespace TEN::Renderer
 		if (item.RoomNumber != NO_VALUE && _rooms[item.RoomNumber].Visited)
 			return item.RoomNumber;
 
-		return (isListRoomVisited ? listRoomNumber : NO_VALUE);
+		if (isListRoomVisited)
+			return listRoomNumber;
+
+		// Portals of inactive flipped room lead to active rooms, but its items must not be drawn.
+		if (item.RoomNumber == NO_VALUE || !g_Level.Rooms[item.RoomNumber].Active() || item.Data.is<FXInfo>())
+			return NO_VALUE;
+
+		// Neither room is visited, but item may still reach through a portal into a visited one.
+		for (const auto& door : _rooms[item.RoomNumber].Doors)
+		{
+			if (!_rooms[door.RoomNumber].Visited)
+				continue;
+
+			const auto& vertices = door.AbsoluteVertices;
+			auto box = item.GetObb();
+
+			if (box.Intersects(vertices[0], vertices[1], vertices[2]) || box.Intersects(vertices[0], vertices[2], vertices[3]))
+				return door.RoomNumber;
+		}
+
+		return NO_VALUE;
 	}
 
 	void Renderer::CollectItems(short roomNumber, RenderView& renderView)

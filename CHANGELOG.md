@@ -22,6 +22,7 @@ TombEngine releases are located in this repository (alongside with Tomb Editor):
 * Fixed collision with several overlapping or adjoining solid statics, where only the last one was heeded and the player could be pushed through or thrown over the others.
 * Fixed line of sight and shots going through sloped or stepped ground where a floor or ceiling portal spans several sectors.
 * Fixed doors disappearing if their doorway is out of view, and items being drawn twice if they are listed in two rooms.
+* Fixed moveables disappearing if they reach through a portal, but their own room is out of view.
 * Statics whose mesh appears once in the view are drawn together. In debug mode, F8 toggles this.
 * Fixed buffer overflows with long item names and custom format strings in inventory and savegame menus.
 
