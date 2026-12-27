@@ -106,6 +106,9 @@ struct MirrorData
 	bool ReflectStatics	  = false;
 	bool ReflectLights	  = false;
 	bool ReflectSprites	  = false;
+
+	// If nothing is reflected behind the wall, faces in mirror's plane show the reflection (see RendererMirrorPane.cpp).
+	bool IsPane() const { return !(ReflectPlayer || ReflectMoveables || ReflectStatics || ReflectLights || ReflectSprites); }
 };
 
 struct LevelData

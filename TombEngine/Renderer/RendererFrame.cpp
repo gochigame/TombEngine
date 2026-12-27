@@ -32,8 +32,6 @@ namespace TEN::Renderer
 
 	void Renderer::CollectRooms(RenderView& renderView, bool onlyRooms, const Vector4& viewPort)
 	{
-		constexpr auto VIEW_PORT = Vector4(-1.0f, -1.0f, 1.0f, 1.0f);
-
 		for (int i = 0; i < g_Level.Rooms.size(); i++)
 		{
 			auto& room = _rooms[i];
@@ -44,7 +42,7 @@ namespace TEN::Renderer
 			room.LightsToDraw.clear();
 			room.Decals.clear();
 			room.Visited = false;
-			room.ViewPort = VIEW_PORT;
+			room.ViewPort = viewPort;
 			room.WalkedViewPorts.clear();
 
 			for (auto& door : room.Doors)
@@ -57,9 +55,12 @@ namespace TEN::Renderer
 
 		GetVisibleRooms(NO_VALUE, renderView.Camera.RoomNumber, viewPort, false, 0, onlyRooms, renderView);
 
-		_invalidateCache = false;
-
-		bool laraFound = false;
+		// HACK: Force adding Lara's room to room list, in case she is in one of camera's neighbor rooms.
+		if (!_rooms[LaraItem->RoomNumber].Visited && Contains(_rooms[renderView.Camera.RoomNumber].Neighbors, (int)LaraItem->RoomNumber))
+		{
+			_rooms[LaraItem->RoomNumber].Visited = true;
+			renderView.RoomsToDraw.push_back(&_rooms[LaraItem->RoomNumber]);
+		}
 
 		for (auto* roomPtr : renderView.RoomsToDraw)
 		{
@@ -68,17 +69,6 @@ namespace TEN::Renderer
 			roomPtr->ClipBounds.Bottom = (1.0f - roomPtr->ViewPort.y) * _graphicsDevice->GetScreenHeight() * 0.5f;
 			roomPtr->ClipBounds.Right = (roomPtr->ViewPort.z + 1.0f) * _graphicsDevice->GetScreenWidth() * 0.5f;
 			roomPtr->ClipBounds.Top = (1.0f - roomPtr->ViewPort.w) * _graphicsDevice->GetScreenHeight() * 0.5f;
-
-			// Indicate that Lara object is found.
-			if (roomPtr->RoomNumber == LaraItem->RoomNumber)
-				laraFound = true;
-		}
-
-		// HACK: Force adding Lara's room to room list, in case she is in one of camera's neighbor rooms.
-		if (!laraFound && Contains(_rooms[renderView.Camera.RoomNumber].Neighbors, (int)LaraItem->RoomNumber))
-		{
-			_rooms[LaraItem->RoomNumber].Visited = true;
-			renderView.RoomsToDraw.push_back(&_rooms[LaraItem->RoomNumber]);
 		}
 
 		// Collect items after all rooms, because room which item is drawn in depends on every visited room.
@@ -406,7 +396,7 @@ namespace TEN::Renderer
 			if (mirror.RoomNumber != Camera.pos.RoomNumber && mirror.RoomNumber != LaraItem->RoomNumber)
 				continue;
 
-			if (!mirror.Enabled)
+			if (!mirror.Enabled || mirror.IsPane())
 				continue;
 
 			auto& rendererMirror = renderView.Mirrors.emplace_back();
@@ -957,6 +947,10 @@ namespace TEN::Renderer
 	{
 		ItemInfo* nativeItem = &g_Level.Items[item->ItemNumber];
 
+		// Item seen in a mirror pane is collected several times a frame, but must fade only once.
+		bool isFirstInFrame = (item->LightFadeNumber <= _prevFrameItemCollectionNumber);
+		item->LightFadeNumber = _itemCollectionNumber;
+
 		// Interpolate ambient light between rooms
 		if (item->PrevRoomNumber == NO_VALUE)
 		{
@@ -970,7 +964,7 @@ namespace TEN::Renderer
 			item->RoomNumber = nativeItem->RoomNumber;
 			item->LightFade = 0.0f;
 		}
-		else if (item->LightFade < 1.0f)
+		else if (isFirstInFrame && item->LightFade < 1.0f)
 		{
 			item->LightFade += AMBIENT_LIGHT_INTERPOLATION_STEP;
 			item->LightFade = std::clamp(item->LightFade, 0.0f, 1.0f);

@@ -8,6 +8,7 @@
 #include "Renderer/Structures/RendererEffect.h"
 #include "Renderer/Structures/RendererItem.h"
 #include "Renderer/Structures/RendererLight.h"
+#include "Renderer/Structures/RendererMirrorPane.h"
 #include "Renderer/Structures/RendererRectangle.h"
 #include "Renderer/Structures/RendererStatic.h"
 
@@ -33,6 +34,7 @@ namespace TEN::Renderer::Structures
 		std::vector<RendererLight*> LightsToDraw;
 		std::vector<RendererDecal> Decals;
 		std::vector<RendererDoor> Doors;
+		std::vector<RendererMirrorPane> MirrorPanes;
 		BoundingBox BoundingBox;
 		RendererRectangle ClipBounds;
 		std::vector<int> Neighbors;

@@ -2265,10 +2265,12 @@ namespace TEN::Renderer
 
 		// Prepare scene to draw.
 		auto time1 = std::chrono::high_resolution_clock::now();
+		_prevFrameItemCollectionNumber = _itemCollectionNumber;
 		BindSceneState();
 		DrawMirrorPanes(view);
 		CollectMirrors(view);
 		CollectRooms(view, false);
+		_invalidateCache = false;
 		auto time = std::chrono::high_resolution_clock::now();
 		_timeRoomsCollector = (std::chrono::duration_cast<ns>(time - time1)).count() / 1000000;
 		time1 = time;

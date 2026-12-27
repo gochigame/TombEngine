@@ -211,6 +211,7 @@ namespace TEN::Renderer
 		std::vector<RendererRoom> _rooms;
 		bool _invalidateCache;
 		unsigned int _itemCollectionNumber = 0;
+		unsigned int _prevFrameItemCollectionNumber = 0;
 		int _visitedDoorsRoomNumber = NO_VALUE; // Room which visited doors belong to.
 		std::vector<const RendererDoor*> _visitedDoors = {};
 
@@ -347,7 +348,7 @@ namespace TEN::Renderer
 		// Special effects
 		RendererMirror* _currentMirror = nullptr;
 
-		std::vector<RendererMirrorPane>				   _mirrorPanes			= {};
+		std::vector<RendererMirrorPane*>			   _mirrorPanesToDraw	= {}; // In order of render targets.
 		std::vector<std::unique_ptr<IRenderSurface2D>> _mirrorRenderTargets = {};
 
 		// Static batching

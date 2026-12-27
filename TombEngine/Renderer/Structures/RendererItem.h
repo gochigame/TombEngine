@@ -31,6 +31,7 @@ namespace TEN::Renderer::Structures
 
 		std::vector<RendererLight*> LightsToDraw = {};
 		float						LightFade	 = 0.0f;
+		unsigned int				LightFadeNumber = 0; // Last pass which stepped light fade.
 
 		bool DoneAnimations		  = false;
 		bool DisableInterpolation = true;

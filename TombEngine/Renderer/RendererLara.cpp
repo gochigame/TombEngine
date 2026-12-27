@@ -315,7 +315,7 @@ void Renderer::DrawLara(RenderView& view, RendererPass rendererPass)
 {
 	// TODO: Avoid Lara global.
 	// Don't draw player if using optics (but still draw reflections).
-	if (Lara.Control.Look.OpticRange != 0 && _currentMirror == nullptr)
+	if (Lara.Control.Look.OpticRange != 0 && _currentMirror == nullptr && &view == &_gameCamera)
 		return;
 
 	auto* item = &_items[LaraItem->Index];

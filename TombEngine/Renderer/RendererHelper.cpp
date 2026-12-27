@@ -493,6 +493,9 @@ namespace TEN::Renderer
 
 		for (auto& staticObj : room.Statics)
 			staticObj.RoomNumber = roomNumber;
+
+		for (auto& pane : room.MirrorPanes)
+			pane.RoomNumber = roomNumber;
 	}
 
 	RendererObject& Renderer::GetRendererObject(GAME_OBJECT_ID id)

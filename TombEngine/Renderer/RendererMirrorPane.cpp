@@ -15,18 +15,51 @@ namespace TEN::Renderer
 	constexpr auto PANE_PLANE_DISTANCE = 1.0f; // Distance of a face's corners from the mirror's plane.
 	constexpr auto PANE_OFFSET		   = 2.0f; // Distance of the picture before the face, against depth fighting.
 
-	static bool IsPaneMirror(const MirrorData& mirror)
+	// Gets rectangle of what is seen of pane before near plane. If nothing is, left is greater than right.
+	static Vector4 GetPaneScreenRect(const RendererMirrorPane& pane, const RenderViewCamera& camera)
 	{
-		return !(mirror.ReflectPlayer || mirror.ReflectMoveables || mirror.ReflectStatics || mirror.ReflectSprites || mirror.ReflectLights);
+		auto rect = Vector4(FLT_MAX, FLT_MAX, -FLT_MAX, -FLT_MAX);
+		auto addPoint = [&rect](const Vector4& point)
+		{
+			rect.x = std::min(rect.x, point.x / point.w);
+			rect.y = std::min(rect.y, point.y / point.w);
+			rect.z = std::max(rect.z, point.x / point.w);
+			rect.w = std::max(rect.w, point.y / point.w);
+		};
+
+		for (int i = 0; i < pane.Vertices.size(); i += 3)
+		{
+			Vector4 points[3] = {};
+			for (int j = 0; j < 3; j++)
+			{
+				const auto& vertex = pane.Vertices[i + j];
+				points[j] = Vector4::Transform(Vector4(vertex.x, vertex.y, vertex.z, 1.0f), camera.ViewProjection);
+			}
+
+			for (int j = 0; j < 3; j++)
+			{
+				const auto& point = points[j];
+				const auto& nextPoint = points[(j + 1) % 3];
+
+				if (point.w >= camera.NearPlane)
+					addPoint(point);
+
+				if ((point.w >= camera.NearPlane) != (nextPoint.w >= camera.NearPlane))
+					addPoint(Vector4::Lerp(point, nextPoint, (camera.NearPlane - point.w) / (nextPoint.w - point.w)));
+			}
+		}
+
+		return rect;
 	}
 
 	void Renderer::InitializeMirrorPanes()
 	{
-		_mirrorPanes.clear();
+		for (auto& room : _rooms)
+			room.MirrorPanes.clear();
 
 		for (const auto& mirror : g_Level.Mirrors)
 		{
-			if (!IsPaneMirror(mirror) || mirror.RoomNumber < 0 || mirror.RoomNumber >= g_Level.Rooms.size())
+			if (!mirror.IsPane() || mirror.RoomNumber < 0 || mirror.RoomNumber >= g_Level.Rooms.size())
 				continue;
 
 			const auto& room = g_Level.Rooms[mirror.RoomNumber];
@@ -62,7 +95,7 @@ namespace TEN::Renderer
 				continue;
 			}
 
-			_mirrorPanes.push_back(pane);
+			_rooms[mirror.RoomNumber].MirrorPanes.push_back(pane);
 		}
 	}
 
@@ -70,36 +103,26 @@ namespace TEN::Renderer
 	// Rooms keep only one list of what is drawn, so it must be called before the main view is collected.
 	void Renderer::DrawMirrorPanes(RenderView& view)
 	{
-		if (_mirrorPanes.empty())
-			return;
+		auto& panes = _mirrorPanesToDraw;
+		panes.clear();
 
-		auto panes = std::vector<RendererMirrorPane*>{};
-		for (auto& pane : _mirrorPanes)
+		// Rooms are cut to whole pixels, so leave one at each edge.
+		auto pixel = Vector2(2.0f / _graphicsDevice->GetScreenWidth(), 2.0f / _graphicsDevice->GetScreenHeight());
+
+		for (auto& room : _rooms)
 		{
-			pane.Target = NO_VALUE;
-			if (pane.Plane.DotCoordinate(view.Camera.WorldPosition) <= PANE_OFFSET)
-				continue;
-
-			// Get rectangle of pane on screen. If pane reaches behind camera, take whole screen.
-			auto rect = Vector4(FLT_MAX, FLT_MAX, -FLT_MAX, -FLT_MAX);
-			for (const auto& vertex : pane.Vertices)
+			for (auto& pane : room.MirrorPanes)
 			{
-				auto point = Vector4::Transform(Vector4(vertex.x, vertex.y, vertex.z, 1.0f), view.Camera.ViewProjection);
-				if (point.w < view.Camera.NearPlane)
-				{
-					rect = Vector4(-1.0f, -1.0f, 1.0f, 1.0f);
-					break;
-				}
+				if (pane.Plane.DotCoordinate(view.Camera.WorldPosition) <= PANE_OFFSET)
+					continue;
 
-				rect.x = std::min(rect.x, point.x / point.w);
-				rect.y = std::min(rect.y, point.y / point.w);
-				rect.z = std::max(rect.z, point.x / point.w);
-				rect.w = std::max(rect.w, point.y / point.w);
+				auto rect = GetPaneScreenRect(pane, view.Camera);
+				pane.ScreenRect = Vector4(
+					std::max(rect.x - pixel.x, -1.0f), std::max(rect.y - pixel.y, -1.0f),
+					std::min(rect.z + pixel.x, 1.0f), std::min(rect.w + pixel.y, 1.0f));
+				if (pane.ScreenRect.x < pane.ScreenRect.z && pane.ScreenRect.y < pane.ScreenRect.w)
+					panes.push_back(&pane);
 			}
-
-			pane.ScreenRect = Vector4(std::max(rect.x, -1.0f), std::max(rect.y, -1.0f), std::min(rect.z, 1.0f), std::min(rect.w, 1.0f));
-			if (pane.ScreenRect.x < pane.ScreenRect.z && pane.ScreenRect.y < pane.ScreenRect.w)
-				panes.push_back(&pane);
 		}
 
 		if (panes.empty())
@@ -135,11 +158,10 @@ namespace TEN::Renderer
 			if (i >= _mirrorRenderTargets.size())
 			{
 				_mirrorRenderTargets.push_back(_graphicsDevice->CreateRenderSurface2D(
-					_graphicsDevice->GetScreenWidth(), _graphicsDevice->GetScreenHeight(), SurfaceFormat::SF_RGBA8_Unorm, false, DepthFormat::Depth32));
+					_graphicsDevice->GetScreenWidth(), _graphicsDevice->GetScreenHeight(), SurfaceFormat::SF_RGBA8_Unorm, false, DepthFormat::None));
 			}
 
 			DrawSceneBehindPane(*panes[i], *_mirrorRenderTargets[i], view);
-			panes[i]->Target = i;
 		}
 	}
 
@@ -148,16 +170,13 @@ namespace TEN::Renderer
 		// Reflect camera itself, not the scene: its picture is the reflection with left and right exchanged, which the
 		// pane's shader turns back. So faces keep their winding, and all shaders and cull modes work as they are.
 		auto reflection = Matrix::CreateReflection(pane.Plane);
-		auto inverseView = view.Camera.View.Invert();
-		auto dir = Vector3::TransformNormal(inverseView.Forward(), reflection);
-		auto up = Vector3::TransformNormal(inverseView.Up(), reflection);
 
 		auto mirrorView = view;
 		auto& camera = mirrorView.Camera;
 		camera.RoomNumber = pane.RoomNumber;
 		camera.WorldPosition = Vector3::Transform(view.Camera.WorldPosition, reflection);
-		camera.WorldDirection = dir;
-		camera.View = Matrix::CreateLookAt(camera.WorldPosition, camera.WorldPosition + (dir * BLOCK(10)), up);
+		camera.WorldDirection = Vector3::TransformNormal(view.Camera.View.Invert().Forward(), reflection);
+		camera.View = reflection * view.Camera.View * Matrix::CreateScale(-1.0f, 1.0f, 1.0f);
 		camera.ViewProjection = camera.View * camera.Projection;
 
 		// Narrow frustum to pane, so that objects which aren't seen in it aren't collected.
@@ -174,15 +193,17 @@ namespace TEN::Renderer
 		UpdateItemAnimations(mirrorView);
 		CollectLightsForCamera();
 
-		_graphicsDevice->BindRenderTarget(target.GetRenderTarget(), target.GetDepthTarget());
+		// Main view clears its depth later, so it can be used here.
+		auto* depthTarget = _renderTarget->GetDepthTarget();
+		_graphicsDevice->BindRenderTarget(target.GetRenderTarget(), depthTarget);
 		_graphicsDevice->ClearRenderTarget2D(target.GetRenderTarget(), Colors::Black);
-		_graphicsDevice->ClearDepthStencil(target.GetDepthTarget(), DepthStencilClearFlags::DepthAndStencil, 1.0f, 0);
+		_graphicsDevice->ClearDepthStencil(depthTarget, DepthStencilClearFlags::DepthAndStencil, 1.0f, 0);
 		_graphicsDevice->SetViewport(mirrorView.Viewport);
 		_graphicsDevice->SetScissor(mirrorView.Viewport);
 
 		// Horizon is a small mesh around camera, so draw it before pane's plane cuts the view.
 		UpdateCameraConstantBuffer(mirrorView, false);
-		DrawHorizonAndSky(target.GetDepthTarget(), mirrorView);
+		DrawHorizonAndSky(depthTarget, mirrorView);
 
 		// Move near plane into pane's plane. Otherwise what stands between camera and pane would hide the reflection.
 		auto clip = Vector4::Transform(
@@ -214,26 +235,25 @@ namespace TEN::Renderer
 
 	void Renderer::DrawMirrorPanePictures()
 	{
-		for (const auto& pane : _mirrorPanes)
+		for (int i = 0; i < _mirrorPanesToDraw.size(); i++)
 		{
-			if (pane.Target == NO_VALUE)
-				continue;
+			const auto& vertices = _mirrorPanesToDraw[i]->Vertices;
 
 			SetBlendMode(BlendMode::Opaque);
 			SetCullMode(CullMode::None);
 			_shaders.Bind(Shader::MirrorPane);
 			_graphicsDevice->SetPrimitiveType(PrimitiveType::TriangleList);
 			_graphicsDevice->SetInputLayout(_vertexInputLayout.get());
-			BindRenderTargetAsTexture(TextureRegister::ColorMap, _mirrorRenderTargets[pane.Target]->GetRenderTarget(), SamplerStateRegister::PointWrap);
+			BindRenderTargetAsTexture(TextureRegister::ColorMap, _mirrorRenderTargets[i]->GetRenderTarget(), SamplerStateRegister::PointWrap);
 
 			BeginPrimitiveBatch();
-			for (int i = 0; i < pane.Vertices.size(); i += 3)
+			for (int j = 0; j < vertices.size(); j += 3)
 			{
-				Vertex vertices[3] = {};
-				for (int j = 0; j < 3; j++)
-					vertices[j].Position = pane.Vertices[i + j];
+				Vertex triangle[3] = {};
+				for (int k = 0; k < 3; k++)
+					triangle[k].Position = vertices[j + k];
 
-				_primitiveBatch->DrawTriangle(vertices[0], vertices[1], vertices[2]);
+				_primitiveBatch->DrawTriangle(triangle[0], triangle[1], triangle[2]);
 				_numDrawCalls++;
 			}
 			EndPrimitiveBatch();
