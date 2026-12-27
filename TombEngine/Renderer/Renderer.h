@@ -211,6 +211,8 @@ namespace TEN::Renderer
 		std::vector<RendererRoom> _rooms;
 		bool _invalidateCache;
 		unsigned int _itemCollectionNumber = 0;
+		int _visitedDoorsRoomNumber = NO_VALUE; // Room which visited doors belong to.
+		std::vector<const RendererDoor*> _visitedDoors = {};
 
 		// Lights
 
@@ -410,6 +412,7 @@ namespace TEN::Renderer
 		void GetVisibleRooms(short from, short to, Vector4 viewPort, bool water, int count, bool onlyRooms, RenderView& renderView);
 		void CollectMirrors(RenderView& renderView);
 		void CollectRooms(RenderView& renderView, bool onlyRooms);
+		const std::vector<const RendererDoor*>& GetVisitedDoors(int roomNumber);
 		int  GetItemDrawRoomNumber(const ItemInfo& item, int listRoomNumber, RenderView& renderView);
 		void CollectItems(short roomNumber, RenderView& renderView);
 		void CollectStatics(short roomNumber, RenderView& renderView);

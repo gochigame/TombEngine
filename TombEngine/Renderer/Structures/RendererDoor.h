@@ -3,6 +3,7 @@
 
 namespace TEN::Renderer::Structures
 {
+	using namespace DirectX;
 	using namespace DirectX::SimpleMath;
 
 	struct RendererDoor
@@ -14,6 +15,7 @@ namespace TEN::Renderer::Structures
 		Vector3 Normal;
 		Vector3 CameraToDoor;
 		Vector4 AbsoluteVertices[4];
+		BoundingBox Aabb; // Bounds of absolute vertices.
 		Vector4 TransformedVertices[4];
 	};
 }

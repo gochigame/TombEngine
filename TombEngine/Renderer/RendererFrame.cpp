@@ -85,7 +85,9 @@ namespace TEN::Renderer
 		if (!onlyRooms)
 		{
 			_itemCollectionNumber++;
+			_visitedDoorsRoomNumber = NO_VALUE;
 
+			// All lists are needed: after flip, no portal may lead from item's room to room listing it.
 			for (int i = 0; i < g_Level.Rooms.size(); i++)
 				CollectItems(i, renderView);
 		}
@@ -415,6 +417,30 @@ namespace TEN::Renderer
 		}
 	}
 
+	// Get doors of room which lead to visited rooms.
+	// Items in list mostly belong to same room, so doors are gathered once for all of them.
+
+	const std::vector<const RendererDoor*>& Renderer::GetVisitedDoors(int roomNumber)
+	{
+		if (_visitedDoorsRoomNumber == roomNumber)
+			return _visitedDoors;
+
+		_visitedDoorsRoomNumber = roomNumber;
+		_visitedDoors.clear();
+
+		// Portals of inactive flipped room lead to active rooms, but its items must not be drawn.
+		if (!g_Level.Rooms[roomNumber].Active())
+			return _visitedDoors;
+
+		for (const auto& door : _rooms[roomNumber].Doors)
+		{
+			if (_rooms[door.RoomNumber].Visited)
+				_visitedDoors.push_back(&door);
+		}
+
+		return _visitedDoors;
+	}
+
 	// Item may be listed in other room than its own, e.g. door is listed in room behind its doorway (see InitializeDoor()).
 	// If only the list was heeded, door leaf would vanish from its own room when doorway is out of view.
 	int Renderer::GetItemDrawRoomNumber(const ItemInfo& item, int listRoomNumber, RenderView& renderView)
@@ -437,8 +463,12 @@ namespace TEN::Renderer
 		if (isListRoomVisited)
 			return listRoomNumber;
 
-		// Portals of inactive flipped room lead to active rooms, but its items must not be drawn.
-		if (item.RoomNumber == NO_VALUE || !g_Level.Rooms[item.RoomNumber].Active() || item.Data.is<FXInfo>())
+		if (item.RoomNumber == NO_VALUE)
+			return NO_VALUE;
+
+		// Neither room is visited, but item may still reach through a portal into a visited one.
+		const auto& doors = GetVisitedDoors(item.RoomNumber);
+		if (doors.empty() || item.Data.is<FXInfo>())
 			return NO_VALUE;
 
 		// Bounds are only valid for objects which can be drawn.
@@ -446,25 +476,19 @@ namespace TEN::Renderer
 		if (!rendererObject.has_value() || rendererObject->Hidden)
 			return NO_VALUE;
 
-		// Neither room is visited, but item may still reach through a portal into a visited one.
-		auto box = BoundingOrientedBox();
-		bool hasBox = false;
+		auto box = item.GetObb();
+		auto sphere = BoundingSphere(box.Center, Vector3(box.Extents).Length());
 
-		for (const auto& door : _rooms[item.RoomNumber].Doors)
+		for (const auto* door : doors)
 		{
-			if (!_rooms[door.RoomNumber].Visited)
+			// Skip expensive tests for distant portals.
+			if (!door->Aabb.Intersects(sphere))
 				continue;
 
-			if (!hasBox)
-			{
-				box = item.GetObb();
-				hasBox = true;
-			}
-
-			const auto& vertices = door.AbsoluteVertices;
+			const auto& vertices = door->AbsoluteVertices;
 
 			if (box.Intersects(vertices[0], vertices[1], vertices[2]) || box.Intersects(vertices[0], vertices[2], vertices[3]))
-				return door.RoomNumber;
+				return door->RoomNumber;
 		}
 
 		return NO_VALUE;

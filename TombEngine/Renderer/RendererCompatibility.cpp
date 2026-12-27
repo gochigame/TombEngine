@@ -419,6 +419,8 @@ namespace TEN::Renderer
 							room.Position.z + portal.Vertices[k].z,
 							1.0f);
 					}
+
+					BoundingBox::CreateFromPoints(rendererDoor.Aabb, 4, (const XMFLOAT3*)rendererDoor.AbsoluteVertices, sizeof(Vector4));
 				}
 			}
 
