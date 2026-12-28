@@ -8,8 +8,8 @@
 // the mirror's plane are panes. The scene is drawn a second time from behind such a pane, and the pane shows that picture.
 // Unlike mirrors which draw objects a second time behind the wall, they need no space there, end at their edges, and show
 // the room and its neighbors.
-// If a material in the plane has the property "MirrorStrength" above 0, only faces with such a material are panes, and
-// their own picture shows through the reflection. Panes of all rooms in one plane share a picture.
+// The material property "MirrorStrength" sets how strong a face reflects: 1 or not defined = mirror, less = its own picture
+// shows through, 0 = no pane. Panes of all rooms in one plane share a picture.
 
 namespace TEN::Renderer
 {
@@ -22,7 +22,7 @@ namespace TEN::Renderer
 	{
 		const auto& material = g_Level.Materials[materialIndex];
 		int index = material.GetPropertyIndex(PANE_STRENGTH_NAME);
-		return ((index == NO_VALUE) ? 0.0f : std::clamp(material.GetProperty(index)->Value.x, 0.0f, 1.0f));
+		return ((index == NO_VALUE) ? 1.0f : std::clamp(material.GetProperty(index)->Value.x, 0.0f, 1.0f));
 	}
 
 	// Corners of a mirror are put into the plane of its picture. A faint picture lies in the face itself.
@@ -143,18 +143,13 @@ namespace TEN::Renderer
 		{
 			for (auto& pane : room.MirrorPanes)
 			{
-				// Without a material which says what reflects, all faces in the plane are mirrors.
 				pane.Strength = GetMaterialMirrorStrength(pane.MaterialIndex);
 				if (pane.Strength == 0.0f)
-				{
-					if (std::any_of(room.MirrorPanes.begin(), room.MirrorPanes.end(), [&pane](const RendererMirrorPane& other)
-						{ return (other.Plane == pane.Plane && GetMaterialMirrorStrength(other.MaterialIndex) > 0.0f); }))
-					{
-						continue;
-					}
+					continue;
 
-					pane.Strength = 1.0f;
-				}
+				// Water moves the faces of its room, so a picture in the face itself would not fit them.
+				if (pane.Strength < 1.0f && (g_Level.Rooms[pane.RoomNumber].flags & ENV_FLAG_WATER))
+					continue;
 
 				// Reflect where the picture is shown. Otherwise one looks past the reflected frame at the pane's edge.
 				// What lies flat on a faintly reflecting floor must cover the picture, so there it is not before the face.
