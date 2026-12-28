@@ -348,7 +348,7 @@ namespace TEN::Renderer
 		// Special effects
 		RendererMirror* _currentMirror = nullptr;
 
-		std::vector<RendererMirrorPane*>			   _mirrorPanesToDraw	= {}; // In order of render targets.
+		std::vector<RendererMirrorPicture>			   _mirrorPicturesToDraw = {}; // In order of render targets.
 		std::vector<std::unique_ptr<IRenderSurface2D>> _mirrorRenderTargets = {};
 
 		// Static batching
@@ -415,7 +415,7 @@ namespace TEN::Renderer
 		bool CheckPortal(short parentRoomNumber, RendererDoor* door, Vector4 viewPort, Vector4* clipPort, RenderView& renderView);
 		void GetVisibleRooms(short from, short to, Vector4 viewPort, bool water, int count, bool onlyRooms, RenderView& renderView);
 		void CollectMirrors(RenderView& renderView);
-		void CollectRooms(RenderView& renderView, bool onlyRooms, const Vector4& viewPort = Vector4(-1.0f, -1.0f, 1.0f, 1.0f));
+		void CollectRooms(RenderView& renderView, bool onlyRooms, const Vector4& viewPort = Vector4(-1.0f, -1.0f, 1.0f, 1.0f), const std::vector<int>& roomNumbers = {});
 		const std::vector<const RendererDoor*>& GetVisitedDoors(int roomNumber);
 		int  GetItemDrawRoomNumber(const ItemInfo& item, int listRoomNumber, RenderView& renderView);
 		void CollectItems(short roomNumber, RenderView& renderView);
@@ -544,7 +544,7 @@ namespace TEN::Renderer
 		void PrepareStaticBatches(RenderView& view);
 		void InitializeMirrorPanes();
 		void DrawMirrorPanes(RenderView& view);
-		void DrawSceneBehindPane(const RendererMirrorPane& pane, IRenderSurface2D& target, const RenderView& view);
+		void DrawMirrorPicture(const RendererMirrorPicture& picture, IRenderSurface2D& target, const RenderView& view);
 		void DrawMirrorPanePictures();
 		void BindSceneState();
 		void UpdateCameraConstantBuffer(RenderView& view, bool ambientOcclusion);

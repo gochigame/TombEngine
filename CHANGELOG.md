@@ -19,7 +19,8 @@ TombEngine releases are located in this repository (alongside with Tomb Editor):
 * Level textures in PNG format are decoded on several threads, which shortens loading. The `Flow.Settings.System.multithreaded` setting turns this off.
 
 * Added mirrors which need no space behind them. If all reflection options of a mirror are off, faces of its room in the mirror plane show the reflection.
-  * They reflect the room, neighbor rooms, the player, moveables, statics and the sky, but no sprites. Up to 4 are drawn in a frame.
+  * They reflect the room, neighbor rooms, the player, moveables, statics and the sky, but no sprites. Up to 4 are drawn in a frame, and rooms side by side share one if their mirrors lie in the same plane.
+  * If a material has the property `MirrorStrength` (0 to 1), only faces with it reflect, and below 1 their texture shows through, as on polished floors.
 
 ### Bug fixes
 

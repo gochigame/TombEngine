@@ -8,12 +8,28 @@
 // the mirror's plane are panes. The scene is drawn a second time from behind such a pane, and the pane shows that picture.
 // Unlike mirrors which draw objects a second time behind the wall, they need no space there, end at their edges, and show
 // the room and its neighbors.
+// If a material in the plane has the property "MirrorStrength" above 0, only faces with such a material are panes, and
+// their own picture shows through the reflection. Panes of all rooms in one plane share a picture.
 
 namespace TEN::Renderer
 {
-	constexpr auto PANE_COUNT_MAX	   = 4;	   // Panes drawn in one frame. The largest on the screen win.
+	constexpr auto PICTURE_COUNT_MAX   = 4;	   // Pictures drawn in one frame. The strongest win, then the largest on the screen.
 	constexpr auto PANE_PLANE_DISTANCE = 1.0f; // Distance of a face's corners from the mirror's plane.
 	constexpr auto PANE_OFFSET		   = 2.0f; // Distance of the picture before the face, against depth fighting.
+	constexpr auto PANE_STRENGTH_NAME  = "MirrorStrength";
+
+	static float GetMaterialMirrorStrength(int materialIndex)
+	{
+		const auto& material = g_Level.Materials[materialIndex];
+		int index = material.GetPropertyIndex(PANE_STRENGTH_NAME);
+		return ((index == NO_VALUE) ? 0.0f : std::clamp(material.GetProperty(index)->Value.x, 0.0f, 1.0f));
+	}
+
+	// What lies flat on a faintly reflecting floor must cover the picture, so there it is in the face itself.
+	static Vector3 GetPaneVertex(const RendererMirrorPane& pane, int index)
+	{
+		return (pane.Vertices[index] + (pane.Plane.Normal() * ((pane.Strength < 1.0f) ? 0.0f : PANE_OFFSET)));
+	}
 
 	// Gets rectangle of what is seen of pane before near plane. If nothing is, left is greater than right.
 	static Vector4 GetPaneScreenRect(const RendererMirrorPane& pane, const RenderViewCamera& camera)
@@ -32,7 +48,7 @@ namespace TEN::Renderer
 			Vector4 points[3] = {};
 			for (int j = 0; j < 3; j++)
 			{
-				const auto& vertex = pane.Vertices[i + j];
+				auto vertex = GetPaneVertex(pane, i + j);
 				points[j] = Vector4::Transform(Vector4(vertex.x, vertex.y, vertex.z, 1.0f), camera.ViewProjection);
 			}
 
@@ -65,12 +81,14 @@ namespace TEN::Renderer
 			const auto& room = g_Level.Rooms[mirror.RoomNumber];
 			auto roomPos = Vector3(room.Position.x, room.Position.y, room.Position.z);
 
-			auto pane = RendererMirrorPane{};
-			pane.RoomNumber = mirror.RoomNumber;
-			pane.Plane = mirror.Plane;
-
+			bool hasFace = false;
 			for (const auto& bucket : room.buckets)
 			{
+				auto pane = RendererMirrorPane{};
+				pane.RoomNumber = mirror.RoomNumber;
+				pane.MaterialIndex = bucket.materialIndex;
+				pane.Plane = mirror.Plane;
+
 				for (const auto& poly : bucket.polygons)
 				{
 					auto vertices = std::vector<Vector3>{};
@@ -78,24 +96,30 @@ namespace TEN::Renderer
 					{
 						auto vertex = room.positions[index] + roomPos;
 						if (abs(mirror.Plane.DotCoordinate(vertex)) <= PANE_PLANE_DISTANCE)
-							vertices.push_back(vertex + (mirror.Plane.Normal() * PANE_OFFSET));
+							vertices.push_back(vertex);
 					}
 
 					if (vertices.size() != poly.indices.size())
 						continue;
 
-					for (int i = 2; i < vertices.size(); i++)
-						pane.Vertices.insert(pane.Vertices.end(), { vertices[0], vertices[i - 1], vertices[i] });
+					// Same triangles as the face itself, so that both have the same depth.
+					if (vertices.size() == 4)
+						pane.Vertices.insert(pane.Vertices.end(), { vertices[0], vertices[1], vertices[3], vertices[2], vertices[3], vertices[1] });
+					else
+						pane.Vertices.insert(pane.Vertices.end(), { vertices[0], vertices[1], vertices[2] });
 				}
+
+				if (pane.Vertices.empty())
+					continue;
+
+				_rooms[mirror.RoomNumber].MirrorPanes.push_back(pane);
+				hasFace = true;
 			}
 
-			if (pane.Vertices.empty())
+			if (!hasFace)
 			{
 				TENLog("Mirror in room " + std::to_string(mirror.RoomNumber) + " has no face in its plane.", LogLevel::Warning);
-				continue;
 			}
-
-			_rooms[mirror.RoomNumber].MirrorPanes.push_back(pane);
 		}
 	}
 
@@ -103,8 +127,10 @@ namespace TEN::Renderer
 	// Rooms keep only one list of what is drawn, so it must be called before the main view is collected.
 	void Renderer::DrawMirrorPanes(RenderView& view)
 	{
-		auto& panes = _mirrorPanesToDraw;
-		panes.clear();
+		auto& pictures = _mirrorPicturesToDraw;
+		pictures.clear();
+
+		auto panes = std::vector<RendererMirrorPane*>{};
 
 		// Rooms are cut to whole pixels, so leave one at each edge.
 		auto pixel = Vector2(2.0f / _graphicsDevice->GetScreenWidth(), 2.0f / _graphicsDevice->GetScreenHeight());
@@ -113,6 +139,19 @@ namespace TEN::Renderer
 		{
 			for (auto& pane : room.MirrorPanes)
 			{
+				// Without a material which says what reflects, all faces in the plane are mirrors.
+				pane.Strength = GetMaterialMirrorStrength(pane.MaterialIndex);
+				if (pane.Strength == 0.0f)
+				{
+					if (std::any_of(room.MirrorPanes.begin(), room.MirrorPanes.end(), [&pane](const RendererMirrorPane& other)
+						{ return (other.Plane == pane.Plane && GetMaterialMirrorStrength(other.MaterialIndex) > 0.0f); }))
+					{
+						continue;
+					}
+
+					pane.Strength = 1.0f;
+				}
+
 				if (pane.Plane.DotCoordinate(view.Camera.WorldPosition) <= PANE_OFFSET)
 					continue;
 
@@ -141,19 +180,43 @@ namespace TEN::Renderer
 		}), panes.end());
 		view.Clear();
 
-		auto getArea = [](const RendererMirrorPane* pane)
+		for (auto* pane : panes)
 		{
-			return ((pane->ScreenRect.z - pane->ScreenRect.x) * (pane->ScreenRect.w - pane->ScreenRect.y));
+			auto it = std::find_if(pictures.begin(), pictures.end(), [pane](const RendererMirrorPicture& picture)
+			{
+				return (picture.Panes[0]->Plane == pane->Plane);
+			});
+
+			if (it == pictures.end())
+			{
+				pictures.push_back({ { pane }, pane->ScreenRect, pane->Strength });
+				continue;
+			}
+
+			it->Panes.push_back(pane);
+			it->ScreenRect.x = std::min(it->ScreenRect.x, pane->ScreenRect.x);
+			it->ScreenRect.y = std::min(it->ScreenRect.y, pane->ScreenRect.y);
+			it->ScreenRect.z = std::max(it->ScreenRect.z, pane->ScreenRect.z);
+			it->ScreenRect.w = std::max(it->ScreenRect.w, pane->ScreenRect.w);
+			it->Strength = std::max(it->Strength, pane->Strength);
+		}
+
+		auto getArea = [](const RendererMirrorPicture& picture)
+		{
+			return ((picture.ScreenRect.z - picture.ScreenRect.x) * (picture.ScreenRect.w - picture.ScreenRect.y));
 		};
-		std::stable_sort(panes.begin(), panes.end(), [&](const RendererMirrorPane* pane0, const RendererMirrorPane* pane1)
+		std::stable_sort(pictures.begin(), pictures.end(), [&](const RendererMirrorPicture& picture0, const RendererMirrorPicture& picture1)
 		{
-			return (getArea(pane0) > getArea(pane1));
+			if (picture0.Strength != picture1.Strength)
+				return (picture0.Strength > picture1.Strength);
+
+			return (getArea(picture0) > getArea(picture1));
 		});
 
-		if (panes.size() > PANE_COUNT_MAX)
-			panes.resize(PANE_COUNT_MAX);
+		if (pictures.size() > PICTURE_COUNT_MAX)
+			pictures.resize(PICTURE_COUNT_MAX);
 
-		for (int i = 0; i < panes.size(); i++)
+		for (int i = 0; i < pictures.size(); i++)
 		{
 			if (i >= _mirrorRenderTargets.size())
 			{
@@ -161,12 +224,17 @@ namespace TEN::Renderer
 					_graphicsDevice->GetScreenWidth(), _graphicsDevice->GetScreenHeight(), SurfaceFormat::SF_RGBA8_Unorm, false, DepthFormat::None));
 			}
 
-			DrawSceneBehindPane(*panes[i], *_mirrorRenderTargets[i], view);
+			DrawMirrorPicture(pictures[i], *_mirrorRenderTargets[i], view);
 		}
 	}
 
-	void Renderer::DrawSceneBehindPane(const RendererMirrorPane& pane, IRenderSurface2D& target, const RenderView& view)
+	void Renderer::DrawMirrorPicture(const RendererMirrorPicture& picture, IRenderSurface2D& target, const RenderView& view)
 	{
+		const auto& pane = *picture.Panes[0];
+		auto roomNumbers = std::vector<int>{};
+		for (const auto* otherPane : picture.Panes)
+			roomNumbers.push_back(otherPane->RoomNumber);
+
 		// Reflect camera itself, not the scene: its picture is the reflection with left and right exchanged, which the
 		// pane's shader turns back. So faces keep their winding, and all shaders and cull modes work as they are.
 		auto reflection = Matrix::CreateReflection(pane.Plane);
@@ -180,7 +248,7 @@ namespace TEN::Renderer
 		camera.ViewProjection = camera.View * camera.Projection;
 
 		// Narrow frustum to pane, so that objects which aren't seen in it aren't collected.
-		auto rect = Vector4(-pane.ScreenRect.z, pane.ScreenRect.y, -pane.ScreenRect.x, pane.ScreenRect.w);
+		auto rect = Vector4(-picture.ScreenRect.z, picture.ScreenRect.y, -picture.ScreenRect.x, picture.ScreenRect.w);
 		auto crop = Matrix::Identity;
 		crop._11 = 2.0f / (rect.z - rect.x);
 		crop._22 = 2.0f / (rect.w - rect.y);
@@ -188,7 +256,7 @@ namespace TEN::Renderer
 		crop._42 = -(rect.w + rect.y) / (rect.w - rect.y);
 		camera.Frustum.Update(camera.View, camera.Projection * crop);
 
-		CollectRooms(mirrorView, false, rect);
+		CollectRooms(mirrorView, false, rect, roomNumbers);
 		UpdateLaraAnimations(false);
 		UpdateItemAnimations(mirrorView);
 		CollectLightsForCamera();
@@ -235,29 +303,34 @@ namespace TEN::Renderer
 
 	void Renderer::DrawMirrorPanePictures()
 	{
-		for (int i = 0; i < _mirrorPanesToDraw.size(); i++)
+		for (int i = 0; i < _mirrorPicturesToDraw.size(); i++)
 		{
-			const auto& vertices = _mirrorPanesToDraw[i]->Vertices;
+			for (const auto* pane : _mirrorPicturesToDraw[i].Panes)
+			{
+				SetBlendMode((pane->Strength < 1.0f) ? BlendMode::AlphaBlend : BlendMode::Opaque);
+				SetCullMode(CullMode::None);
+				_shaders.Bind(Shader::MirrorPane);
+				_graphicsDevice->SetPrimitiveType(PrimitiveType::TriangleList);
+				_graphicsDevice->SetInputLayout(_vertexInputLayout.get());
+				BindRenderTargetAsTexture(TextureRegister::ColorMap, _mirrorRenderTargets[i]->GetRenderTarget(), SamplerStateRegister::PointWrap);
+
+				BeginPrimitiveBatch();
+				for (int j = 0; j < pane->Vertices.size(); j += 3)
+				{
+					Vertex triangle[3] = {};
+					for (int k = 0; k < 3; k++)
+					{
+						triangle[k].Position = GetPaneVertex(*pane, j + k);
+						triangle[k].UV.x = pane->Strength;
+					}
+
+					_primitiveBatch->DrawTriangle(triangle[0], triangle[1], triangle[2]);
+					_numDrawCalls++;
+				}
+				EndPrimitiveBatch();
+			}
 
 			SetBlendMode(BlendMode::Opaque);
-			SetCullMode(CullMode::None);
-			_shaders.Bind(Shader::MirrorPane);
-			_graphicsDevice->SetPrimitiveType(PrimitiveType::TriangleList);
-			_graphicsDevice->SetInputLayout(_vertexInputLayout.get());
-			BindRenderTargetAsTexture(TextureRegister::ColorMap, _mirrorRenderTargets[i]->GetRenderTarget(), SamplerStateRegister::PointWrap);
-
-			BeginPrimitiveBatch();
-			for (int j = 0; j < vertices.size(); j += 3)
-			{
-				Vertex triangle[3] = {};
-				for (int k = 0; k < 3; k++)
-					triangle[k].Position = vertices[j + k];
-
-				_primitiveBatch->DrawTriangle(triangle[0], triangle[1], triangle[2]);
-				_numDrawCalls++;
-			}
-			EndPrimitiveBatch();
-
 			SetCullMode(CullMode::CounterClockwise);
 		}
 	}

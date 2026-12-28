@@ -30,7 +30,7 @@ namespace TEN::Renderer
 {
 	using TEN::Memory::LinearArrayBuffer;
 
-	void Renderer::CollectRooms(RenderView& renderView, bool onlyRooms, const Vector4& viewPort)
+	void Renderer::CollectRooms(RenderView& renderView, bool onlyRooms, const Vector4& viewPort, const std::vector<int>& roomNumbers)
 	{
 		for (int i = 0; i < g_Level.Rooms.size(); i++)
 		{
@@ -54,6 +54,10 @@ namespace TEN::Renderer
 		}
 
 		GetVisibleRooms(NO_VALUE, renderView.Camera.RoomNumber, viewPort, false, 0, onlyRooms, renderView);
+
+		// Rooms seen directly, not only through portals of camera's room (panes in one plane).
+		for (int roomNumber : roomNumbers)
+			GetVisibleRooms(NO_VALUE, roomNumber, viewPort, false, 0, onlyRooms, renderView);
 
 		// HACK: Force adding Lara's room to room list, in case she is in one of camera's neighbor rooms.
 		if (!_rooms[LaraItem->RoomNumber].Visited && Contains(_rooms[renderView.Camera.RoomNumber].Neighbors, (int)LaraItem->RoomNumber))
