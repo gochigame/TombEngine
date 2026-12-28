@@ -25,10 +25,14 @@ namespace TEN::Renderer
 		return ((index == NO_VALUE) ? 0.0f : std::clamp(material.GetProperty(index)->Value.x, 0.0f, 1.0f));
 	}
 
-	// What lies flat on a faintly reflecting floor must cover the picture, so there it is in the face itself.
+	// Corners of a mirror are put into the plane of its picture. A faint picture lies in the face itself.
 	static Vector3 GetPaneVertex(const RendererMirrorPane& pane, int index)
 	{
-		return (pane.Vertices[index] + (pane.Plane.Normal() * ((pane.Strength < 1.0f) ? 0.0f : PANE_OFFSET)));
+		const auto& vertex = pane.Vertices[index];
+		if (pane.Strength < 1.0f)
+			return vertex;
+
+		return (vertex - (pane.PicturePlane.Normal() * pane.PicturePlane.DotCoordinate(vertex)));
 	}
 
 	// Gets rectangle of what is seen of pane before near plane. If nothing is, left is greater than right.
@@ -152,7 +156,13 @@ namespace TEN::Renderer
 					pane.Strength = 1.0f;
 				}
 
-				if (pane.Plane.DotCoordinate(view.Camera.WorldPosition) <= PANE_OFFSET)
+				// Reflect where the picture is shown. Otherwise one looks past the reflected frame at the pane's edge.
+				// What lies flat on a faintly reflecting floor must cover the picture, so there it is not before the face.
+				pane.PicturePlane = pane.Plane;
+				if (pane.Strength == 1.0f)
+					pane.PicturePlane.w -= PANE_OFFSET;
+
+				if (pane.PicturePlane.DotCoordinate(view.Camera.WorldPosition) <= 0.0f)
 					continue;
 
 				auto rect = GetPaneScreenRect(pane, view.Camera);
@@ -184,7 +194,7 @@ namespace TEN::Renderer
 		{
 			auto it = std::find_if(pictures.begin(), pictures.end(), [pane](const RendererMirrorPicture& picture)
 			{
-				return (picture.Panes[0]->Plane == pane->Plane);
+				return (picture.Panes[0]->PicturePlane == pane->PicturePlane);
 			});
 
 			if (it == pictures.end())
@@ -237,7 +247,7 @@ namespace TEN::Renderer
 
 		// Reflect camera itself, not the scene: its picture is the reflection with left and right exchanged, which the
 		// pane's shader turns back. So faces keep their winding, and all shaders and cull modes work as they are.
-		auto reflection = Matrix::CreateReflection(pane.Plane);
+		auto reflection = Matrix::CreateReflection(pane.PicturePlane);
 
 		auto mirrorView = view;
 		auto& camera = mirrorView.Camera;
@@ -275,7 +285,7 @@ namespace TEN::Renderer
 
 		// Move near plane into pane's plane. Otherwise what stands between camera and pane would hide the reflection.
 		auto clip = Vector4::Transform(
-			Vector4(pane.Plane.x, pane.Plane.y, pane.Plane.z, pane.Plane.w), camera.View.Invert().Transpose());
+			Vector4(pane.PicturePlane.x, pane.PicturePlane.y, pane.PicturePlane.z, pane.PicturePlane.w), camera.View.Invert().Transpose());
 		auto corner = Vector4::Transform(
 			Vector4((clip.x < 0.0f) ? -1.0f : 1.0f, (clip.y < 0.0f) ? -1.0f : 1.0f, 1.0f, 1.0f), camera.Projection.Invert());
 		clip *= -corner.z / corner.Dot(clip);

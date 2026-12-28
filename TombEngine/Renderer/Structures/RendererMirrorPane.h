@@ -12,6 +12,7 @@ namespace TEN::Renderer::Structures
 
 		// Set for every frame.
 		Vector4 ScreenRect = Vector4::Zero; // Left, bottom, right, top; -1 to 1.
+		Plane	PicturePlane = SimpleMath::Plane();
 		float	Strength   = 1.0f;			// 1 = mirror, less = face's own picture shows through.
 	};
 
