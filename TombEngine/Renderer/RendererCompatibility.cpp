@@ -627,12 +627,22 @@ namespace TEN::Renderer
 			}
 		}
 
+		auto trialStart = std::chrono::steady_clock::now(); // TRIAL ONLY
+		int trialStatics = 0, trialGuests = 0, trialPairs = 0;
+
 		// Portals of all rooms are needed.
 		for (auto& room : _rooms)
 		{
 			for (auto& staticObj : room.Statics)
+			{
 				UpdateStaticGuests(staticObj);
+				trialStatics++;
+				trialGuests += staticObj.GuestRooms.empty() ? 0 : 1;
+				trialPairs += (int)staticObj.GuestRooms.size();
+			}
 		}
+		TENLog(fmt::format("TRIALLOAD statics {} guests {} pairs {} us {:.0f}", trialStatics, trialGuests, trialPairs,
+			std::chrono::duration<float, std::micro>(std::chrono::steady_clock::now() - trialStart).count()), LogLevel::Info);
 
 		_roomsVertexBuffer = _graphicsDevice->CreateVertexBuffer((int)_roomsVertices.size(), sizeof(Vertex), _roomsVertices.data());
 		_roomsIndexBuffer = _graphicsDevice->CreateIndexBuffer((int)_roomsIndices.size(), _roomsIndices.data());

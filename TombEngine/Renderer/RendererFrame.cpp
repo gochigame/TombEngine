@@ -87,11 +87,37 @@ namespace TEN::Renderer
 			for (int i = 0; i < g_Level.Rooms.size(); i++)
 				CollectItems(i, renderView);
 
+			auto trialStart = std::chrono::steady_clock::now(); // TRIAL ONLY
+			int trialGuests = 0, trialDrawn = 0;
+
 			// Statics of unvisited rooms may reach into visited ones.
 			for (auto* room : renderView.RoomsToDraw)
 			{
 				for (auto* guest : room->Guests)
 					CollectStatic(*guest, renderView);
+			}
+
+			static auto trialFrames = std::vector<float>{};
+			if (&renderView == &_gameCamera)
+			{
+				trialFrames.push_back(std::chrono::duration<float, std::micro>(std::chrono::steady_clock::now() - trialStart).count());
+				if (trialFrames.size() == 10)
+				{
+					for (auto* room : renderView.RoomsToDraw)
+						trialGuests += (int)room->Guests.size();
+
+					for (auto& room : _rooms)
+					{
+						if (!room.Visited)
+							trialDrawn += (int)room.StaticsToDraw.size();
+					}
+
+					auto line = fmt::format("TRIALCOST rooms {} items {} mhz 0 decide {} us", renderView.RoomsToDraw.size(), trialGuests, trialDrawn);
+					for (float time : trialFrames)
+						line += fmt::format(" {:.1f}", time);
+					TENLog(line, LogLevel::Info);
+					trialFrames.clear();
+				}
 			}
 		}
 
