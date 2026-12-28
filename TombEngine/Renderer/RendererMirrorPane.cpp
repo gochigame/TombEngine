@@ -67,7 +67,10 @@ namespace TEN::Renderer
 
 			auto pane = RendererMirrorPane{};
 			pane.RoomNumber = mirror.RoomNumber;
+
+			// Reflect where the picture is shown. Otherwise one looks past the reflected frame at the pane's edge.
 			pane.Plane = mirror.Plane;
+			pane.Plane.w -= PANE_OFFSET;
 
 			for (const auto& bucket : room.buckets)
 			{
@@ -77,8 +80,9 @@ namespace TEN::Renderer
 					for (int index : poly.indices)
 					{
 						auto vertex = room.positions[index] + roomPos;
-						if (abs(mirror.Plane.DotCoordinate(vertex)) <= PANE_PLANE_DISTANCE)
-							vertices.push_back(vertex + (mirror.Plane.Normal() * PANE_OFFSET));
+						float distance = mirror.Plane.DotCoordinate(vertex);
+						if (abs(distance) <= PANE_PLANE_DISTANCE)
+							vertices.push_back(vertex + (mirror.Plane.Normal() * (PANE_OFFSET - distance)));
 					}
 
 					if (vertices.size() != poly.indices.size())
@@ -113,7 +117,7 @@ namespace TEN::Renderer
 		{
 			for (auto& pane : room.MirrorPanes)
 			{
-				if (pane.Plane.DotCoordinate(view.Camera.WorldPosition) <= PANE_OFFSET)
+				if (pane.Plane.DotCoordinate(view.Camera.WorldPosition) <= 0.0f)
 					continue;
 
 				auto rect = GetPaneScreenRect(pane, view.Camera);
