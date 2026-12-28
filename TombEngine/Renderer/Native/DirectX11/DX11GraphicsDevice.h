@@ -45,6 +45,9 @@ namespace TEN::Renderer::Native::DirectX11
 
 		std::unique_ptr<CommonStates> _renderStates = nullptr;
 
+		ComPtr<ID3D11DepthStencilState> _depthReadState = nullptr;
+		ComPtr<ID3D11DepthStencilState> _depthWriteState = nullptr;
+
 		ComPtr <ID3D11SamplerState> _pointWrapSamplerState = nullptr;
 		ComPtr<ID3D11SamplerState> _shadowSampler;
 

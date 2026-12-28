@@ -41,8 +41,8 @@ PixelShaderInput VS(VertexShaderInput input)
 	output.Position.x /= output.Position.z + 1.0f;
 	output.Position.y /= output.Position.z + 1.0f;
 
-	// Set z for z-buffering and neutralize w
-	output.Position.z = (L - NearPlane) / (FarPlane - NearPlane);
+	// Set z for z-buffering (reversed: 1 is near) and neutralize w
+	output.Position.z = (FarPlane - L) / (FarPlane - NearPlane);
 	output.Position.w = 1.0f;
     output.UV = GetUVPossiblyAnimated(input.UV, DecodeIndexInPoly(input.Effects), DecodeAnimationFrameOffset(input.AnimationFrameOffsetIndexHash));
 	output.Color = input.Color;
@@ -70,8 +70,8 @@ PixelShaderInput VSSky(VertexShaderInput input)
 	output.Position.x /= output.Position.z + 1.0f;
 	output.Position.y /= output.Position.z + 1.0f;
 
-	// Set z for z-buffering and neutralize w
-	output.Position.z = (L - NearPlane) / (FarPlane - NearPlane);
+	// Set z for z-buffering (reversed: 1 is near) and neutralize w
+	output.Position.z = (FarPlane - L) / (FarPlane - NearPlane);
 	output.Position.w = 1.0f;
 
     output.UV = GetUVPossiblyAnimated(input.UV, DecodeIndexInPoly(input.Effects), DecodeAnimationFrameOffset(input.AnimationFrameOffsetIndexHash));

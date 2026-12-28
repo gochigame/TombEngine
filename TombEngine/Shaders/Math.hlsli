@@ -88,7 +88,8 @@ float3 Screen(float3 ambient, float3 tint)
 
 float LinearizeDepth(float depth, float nearPlane, float farPlane)
 {
-	return ((nearPlane * 2) / (farPlane + nearPlane - (depth * (farPlane - nearPlane))));
+	// Depth is reversed: 1 at the near plane, 0 at the far plane.
+	return ((nearPlane * 2) / ((nearPlane * 2) + (depth * (farPlane - nearPlane))));
 }
 
 float3 ReconstructViewPosition(float2 uv, float depth, float4x4 inverseProjection)

@@ -224,11 +224,11 @@ namespace TEN::Renderer::Native::DirectX11
 		switch (depthState)
 		{
 		case DepthState::Read:
-			_context->OMSetDepthStencilState(_renderStates->DepthRead(), 0xFFFFFFFF);
+			_context->OMSetDepthStencilState(_depthReadState.Get(), 0xFFFFFFFF);
 			break;
 
 		case DepthState::Write:
-			_context->OMSetDepthStencilState(_renderStates->DepthDefault(), 0xFFFFFFFF);
+			_context->OMSetDepthStencilState(_depthWriteState.Get(), 0xFFFFFFFF);
 			break;
 
 		case DepthState::None:
@@ -627,6 +627,13 @@ namespace TEN::Renderer::Native::DirectX11
 	{
 		_renderStates = std::make_unique<CommonStates>(_device.Get());
 
+		// Depth is reversed (see DEPTH_NEAR), so nearer is greater.
+		auto depthStateDesc = CD3D11_DEPTH_STENCIL_DESC(D3D11_DEFAULT);
+		depthStateDesc.DepthFunc = D3D11_COMPARISON_GREATER_EQUAL;
+		throwIfFailed(_device->CreateDepthStencilState(&depthStateDesc, _depthWriteState.GetAddressOf()));
+		depthStateDesc.DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ZERO;
+		throwIfFailed(_device->CreateDepthStencilState(&depthStateDesc, _depthReadState.GetAddressOf()));
+
 		D3D11_BLEND_DESC blendStateDesc{};
 		blendStateDesc.AlphaToCoverageEnable = false;
 		blendStateDesc.IndependentBlendEnable = false;
@@ -725,7 +732,7 @@ namespace TEN::Renderer::Native::DirectX11
 		shadowSamplerDesc.AddressU = D3D11_TEXTURE_ADDRESS_CLAMP;
 		shadowSamplerDesc.AddressV = D3D11_TEXTURE_ADDRESS_CLAMP;
 		shadowSamplerDesc.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
-		shadowSamplerDesc.ComparisonFunc = D3D11_COMPARISON_LESS_EQUAL;
+		shadowSamplerDesc.ComparisonFunc = D3D11_COMPARISON_GREATER_EQUAL;
 		shadowSamplerDesc.Filter = D3D11_FILTER_COMPARISON_MIN_MAG_LINEAR_MIP_POINT;
 		throwIfFailed(_device->CreateSamplerState(&shadowSamplerDesc, _shadowSampler.GetAddressOf()));
 		_shadowSampler->SetPrivateData(WKPDID_D3DDebugObjectName, sizeof("ShadowSampler") - 1, "ShadowSampler");

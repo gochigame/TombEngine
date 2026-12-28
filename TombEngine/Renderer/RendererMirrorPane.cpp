@@ -205,7 +205,7 @@ namespace TEN::Renderer
 		auto* depthTarget = _renderTarget->GetDepthTarget();
 		_graphicsDevice->BindRenderTarget(target.GetRenderTarget(), depthTarget);
 		_graphicsDevice->ClearRenderTarget2D(target.GetRenderTarget(), Colors::Black);
-		_graphicsDevice->ClearDepthStencil(depthTarget, DepthStencilClearFlags::DepthAndStencil, 1.0f, 0);
+		_graphicsDevice->ClearDepthStencil(depthTarget, DepthStencilClearFlags::DepthAndStencil, DEPTH_FAR, 0);
 		_graphicsDevice->SetViewport(mirrorView.Viewport);
 		_graphicsDevice->SetScissor(mirrorView.Viewport);
 
@@ -214,15 +214,16 @@ namespace TEN::Renderer
 		DrawHorizonAndSky(depthTarget, mirrorView);
 
 		// Move near plane into pane's plane. Otherwise what stands between camera and pane would hide the reflection.
+		// Depth is reversed: it is 1 where w - z is 0, so the plane goes into w - z. The far corner stays at depth 0.
 		auto clip = Vector4::Transform(
 			Vector4(pane.Plane.x, pane.Plane.y, pane.Plane.z, pane.Plane.w), camera.View.Invert().Transpose());
 		auto corner = Vector4::Transform(
-			Vector4((clip.x < 0.0f) ? -1.0f : 1.0f, (clip.y < 0.0f) ? -1.0f : 1.0f, 1.0f, 1.0f), camera.Projection.Invert());
+			Vector4((clip.x < 0.0f) ? -1.0f : 1.0f, (clip.y < 0.0f) ? -1.0f : 1.0f, DEPTH_FAR, 1.0f), camera.Projection.Invert());
 		clip *= -corner.z / corner.Dot(clip);
-		camera.Projection._13 = clip.x;
-		camera.Projection._23 = clip.y;
-		camera.Projection._33 = clip.z;
-		camera.Projection._43 = clip.w;
+		camera.Projection._13 = camera.Projection._14 - clip.x;
+		camera.Projection._23 = camera.Projection._24 - clip.y;
+		camera.Projection._33 = camera.Projection._34 - clip.z;
+		camera.Projection._43 = camera.Projection._44 - clip.w;
 		camera.ViewProjection = camera.View * camera.Projection;
 		UpdateCameraConstantBuffer(mirrorView, false);
 
