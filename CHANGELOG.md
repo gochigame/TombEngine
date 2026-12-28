@@ -27,6 +27,7 @@ TombEngine releases are located in this repository (alongside with Tomb Editor):
 * Fixed freeze in levels with rings of portals or many branching portals.
 * Fixed collision with several overlapping or adjoining solid statics, where only the last one was heeded and the player could be pushed through or thrown over the others.
 * Fixed line of sight and shots going through sloped or stepped ground where a floor or ceiling portal spans several sectors.
+* Fixed flickering of faces close to each other, but far from the camera or from the origin of the level. Depth is now reversed: 1 at the near plane, 0 at the far plane.
 * Fixed doors disappearing if their doorway is out of view, and items being drawn twice if they are listed in two rooms.
 * Fixed moveables disappearing in most cases if they reach through a portal, but their own room is out of view.
 * Fixed player being turned away from doors, switches and other fixed objects by a nearby wall while stepping to them.

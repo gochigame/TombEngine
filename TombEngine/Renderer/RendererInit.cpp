@@ -109,9 +109,9 @@ namespace TEN::Renderer
 	{
 		PostProcessVertex vertices[3];
 
-		vertices[0].Position = Vector3(-1.0f, -1.0f, 1.0f);
-		vertices[1].Position = Vector3(-1.0f, 3.0f, 1.0f);
-		vertices[2].Position = Vector3(3.0f, -1.0f, 1.0f);
+		vertices[0].Position = Vector3(-1.0f, -1.0f, DEPTH_FAR);
+		vertices[1].Position = Vector3(-1.0f, 3.0f, DEPTH_FAR);
+		vertices[2].Position = Vector3(3.0f, -1.0f, DEPTH_FAR);
 
 		vertices[0].UV = Vector2(0.0f, 1.0f);
 		vertices[1].UV = Vector2(0.0f, -1.0f);
@@ -362,7 +362,7 @@ namespace TEN::Renderer
 
 			view->Camera.ViewSize = { (float)w, (float)h };
 			view->Camera.InvViewSize = { 1.0f / w, 1.0f / h };
-			view->Camera.Projection = Matrix::CreatePerspectiveFieldOfView(view->Camera.FOV, (float)w / (float)h, view->Camera.NearPlane, view->Camera.FarPlane);
+			view->Camera.Projection = CreateProjection(view->Camera.FOV, (float)w / (float)h, view->Camera.NearPlane, view->Camera.FarPlane);
 			view->Camera.ViewProjection = view->Camera.View * view->Camera.Projection;
 			view->Camera.Frustum.Update(view->Camera.View, view->Camera.Projection);
 		}

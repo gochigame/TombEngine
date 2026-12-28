@@ -54,14 +54,14 @@ namespace TEN::Renderer
 		frustum[3][3] = clip[15] - clip[13];
 		NormalizePlane(3);
 
-		// This will extract the BACK side of the frustum.
-		frustum[4][0] = clip[3] + clip[2];
-		frustum[4][1] = clip[7] + clip[6];
-		frustum[4][2] = clip[11] + clip[10];
-		frustum[4][3] = clip[15] + clip[14];
+		// This will extract the FAR side of the frustum. Depth is reversed (see DEPTH_NEAR), so it is where z is 0.
+		frustum[4][0] = clip[2];
+		frustum[4][1] = clip[6];
+		frustum[4][2] = clip[10];
+		frustum[4][3] = clip[14];
 		NormalizePlane(4);
 
-		// This will extract the FRONT side of the frustum.
+		// This will extract the NEAR side of the frustum.
 		frustum[5][0] = clip[3] - clip[2];
 		frustum[5][1] = clip[7] - clip[6];
 		frustum[5][2] = clip[11] - clip[10];

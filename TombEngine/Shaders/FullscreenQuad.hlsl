@@ -14,7 +14,8 @@ PixelShaderInput VS(VertexShaderInput input)
 {
 	PixelShaderInput output;
 
-	output.Position = float4(input.Position, 1.0f);
+	// Depth is reversed, but pictures are still given with 0 as nearest.
+	output.Position = float4(input.Position.xy, 1.0f - input.Position.z, 1.0f);
 	output.Color = input.Color;
 	output.UV = input.UV;
 

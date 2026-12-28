@@ -151,7 +151,7 @@ PixelShaderOutput PS(PixelShaderInput input)
 	normal = EncodeNormal(normalize(mul(mul(normal, TBN), (float3x3)View)));
 
 	output.Normals.xyz = normal;
-	output.Depth = color.w > 0.0f ? input.PositionCopy.z / input.PositionCopy.w : 0.0f;
+	output.Depth = color.w > 0.0f ? input.PositionCopy.z / input.PositionCopy.w : 1.0f;
     output.Emissive.xyz = DoDistanceFogForPixel(emissive, 0.0f, pow(input.DistanceFog, 2)).xyz;
     output.Emissive.w = specular;
 	

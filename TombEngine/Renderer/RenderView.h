@@ -25,6 +25,12 @@ namespace TEN::Renderer
 	using namespace TEN::Renderer::ConstantBuffers;
 	using namespace TEN::Renderer::Structures;
 
+	// Creates perspective projection with reversed depth (see DEPTH_NEAR). Near and far plane are swapped only here.
+	inline Matrix CreateProjection(float fov, float aspect, float nearPlane, float farPlane)
+	{
+		return Matrix::CreatePerspectiveFieldOfView(fov, aspect, farPlane, nearPlane);
+	}
+
 	struct RenderViewCamera
 	{
 		Matrix ViewProjection;

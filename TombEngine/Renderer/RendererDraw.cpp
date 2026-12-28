@@ -122,8 +122,8 @@ namespace TEN::Renderer
 	{
 		for (int step = 0; step < _shadowMap->GetRenderTarget()->GetArraySize(); step++)
 		{
-			_graphicsDevice->ClearRenderTarget2D(_shadowMap->GetRenderTarget(), step, Colors::White);
-			_graphicsDevice->ClearDepthStencil(_shadowMap->GetDepthTarget(), step, DepthStencilClearFlags::DepthAndStencil, 1.0f, 0);
+			_graphicsDevice->ClearRenderTarget2D(_shadowMap->GetRenderTarget(), step, Colors::Black); // Black is DEPTH_FAR.
+			_graphicsDevice->ClearDepthStencil(_shadowMap->GetDepthTarget(), step, DepthStencilClearFlags::DepthAndStencil, DEPTH_FAR, 0);
 		}
 	}
 
@@ -203,7 +203,7 @@ namespace TEN::Renderer
 				forwardVectors[step] * BLOCK(10),
 				upVectors[step]);
 
-			auto projection = Matrix::CreatePerspectiveFieldOfView(90.0f * PI / 180.0f, 1.0f, 16.0f, _shadowLight->Out);
+			auto projection = CreateProjection(90.0f * PI / 180.0f, 1.0f, 16.0f, _shadowLight->Out);
 
 			auto shadowProjection = CCameraMatrixBuffer{};
 			shadowProjection.ViewProjection = view * projection;
@@ -2328,7 +2328,7 @@ namespace TEN::Renderer
 		// Bind and clear render target.
 		_graphicsDevice->BindRenderTarget(_renderTarget->GetRenderTarget(), _renderTarget->GetDepthTarget());
 		_graphicsDevice->ClearRenderTarget2D(_renderTarget->GetRenderTarget(), _debugPage == RendererDebugPage::WireframeMode ? Colors::DimGray : Colors::Black);
-		_graphicsDevice->ClearDepthStencil(_renderTarget->GetDepthTarget(), DepthStencilClearFlags::DepthAndStencil, 1.0f, 0);
+		_graphicsDevice->ClearDepthStencil(_renderTarget->GetDepthTarget(), DepthStencilClearFlags::DepthAndStencil, DEPTH_FAR, 0);
 
 		// Clear distortion pass data.
 		_graphicsDevice->ClearRenderTarget2D(_distortionRenderTarget->GetRenderTarget(), Colors::Transparent);
@@ -2345,7 +2345,7 @@ namespace TEN::Renderer
 
 		// Build G-Buffer (normals + depth).
 		_graphicsDevice->ClearRenderTarget2D(_normalsAndMaterialIndexRenderTarget->GetRenderTarget(), Colors::Transparent);
-		_graphicsDevice->ClearRenderTarget2D(_depthRenderTarget->GetRenderTarget(), Colors::White);
+		_graphicsDevice->ClearRenderTarget2D(_depthRenderTarget->GetRenderTarget(), Colors::Black); // Black is DEPTH_FAR.
 		_graphicsDevice->ClearRenderTarget2D(_emissiveAndRoughnessRenderTarget->GetRenderTarget(), Colors::Transparent);
 		
 		std::vector<IRenderTarget2D*> gbuffer;
@@ -2411,7 +2411,7 @@ namespace TEN::Renderer
 		{
 			_doingFullscreenPass = false;
 			_graphicsDevice->BindRenderTarget(_renderTarget->GetRenderTarget(), _renderTarget->GetDepthTarget());
-			_graphicsDevice->ClearDepthStencil(_renderTarget->GetDepthTarget(), DepthStencilClearFlags::DepthAndStencil, 1.0f, 0);
+			_graphicsDevice->ClearDepthStencil(_renderTarget->GetDepthTarget(), DepthStencilClearFlags::DepthAndStencil, DEPTH_FAR, 0);
 			g_Hud.Draw3D();
 			g_DrawItems.Draw();
 			_doingFullscreenPass = true;
@@ -2730,7 +2730,7 @@ namespace TEN::Renderer
 
 		// Clear screen
 		_graphicsDevice->ClearRenderTarget2D(_backBuffer->GetRenderTarget(), Colors::Black);
-		_graphicsDevice->ClearDepthStencil(_backBuffer->GetDepthTarget(), DepthStencilClearFlags::DepthAndStencil, 1.0f, 0);
+		_graphicsDevice->ClearDepthStencil(_backBuffer->GetDepthTarget(), DepthStencilClearFlags::DepthAndStencil, DEPTH_FAR, 0);
 
 		// Bind back buffer.
 		_graphicsDevice->BindRenderTarget(_backBuffer->GetRenderTarget(), _backBuffer->GetDepthTarget());
@@ -3428,7 +3428,7 @@ namespace TEN::Renderer
 	void Renderer::DrawHorizonAndSkyForReflections(RenderView& renderView)
 	{
 		_graphicsDevice->ClearRenderTarget2D(_skyboxRenderTarget->GetRenderTarget(), 0, Colors::Black);
-		_graphicsDevice->ClearDepthStencil(_skyboxRenderTarget->GetDepthTarget(), 0, DepthStencilClearFlags::DepthAndStencil, 1.0f, 0);
+		_graphicsDevice->ClearDepthStencil(_skyboxRenderTarget->GetDepthTarget(), 0, DepthStencilClearFlags::DepthAndStencil, DEPTH_FAR, 0);
 		_graphicsDevice->BindRenderTarget(
 			IRenderTargetBinding(_skyboxRenderTarget->GetRenderTarget(), 0),
 			IDepthTargetBinding(_skyboxRenderTarget->GetDepthTarget(), 0)
@@ -3462,7 +3462,7 @@ namespace TEN::Renderer
 		DrawHorizonAndSky(_skyboxRenderTarget->GetDepthTarget(), view, 0, true);
 
 		_graphicsDevice->ClearRenderTarget2D(_skyboxRenderTarget->GetRenderTarget(), 1, Colors::Black);
-		_graphicsDevice->ClearDepthStencil(_skyboxRenderTarget->GetDepthTarget(), 1, DepthStencilClearFlags::DepthAndStencil, 1.0f, 0);
+		_graphicsDevice->ClearDepthStencil(_skyboxRenderTarget->GetDepthTarget(), 1, DepthStencilClearFlags::DepthAndStencil, DEPTH_FAR, 0);
 		_graphicsDevice->BindRenderTarget(
 			IRenderTargetBinding(_skyboxRenderTarget->GetRenderTarget(), 1),
 			IDepthTargetBinding(_skyboxRenderTarget->GetDepthTarget(), 1)
@@ -3538,7 +3538,7 @@ namespace TEN::Renderer
 			}
 		}
 
-		_graphicsDevice->ClearDepthStencil(depthTarget, arrayIndex, DepthStencilClearFlags::DepthAndStencil, 1.0f, 0);
+		_graphicsDevice->ClearDepthStencil(depthTarget, arrayIndex, DepthStencilClearFlags::DepthAndStencil, DEPTH_FAR, 0);
 
 		if (Weather.GetStars().size() > 0 && !reflectionPass)
 		{
@@ -3784,7 +3784,7 @@ namespace TEN::Renderer
 		}
 
 		// Clear just the Z-buffer to start drawing on top of horizon.
-		_graphicsDevice->ClearDepthStencil(depthTarget, arrayIndex, DepthStencilClearFlags::DepthAndStencil, 1.0f, 0);
+		_graphicsDevice->ClearDepthStencil(depthTarget, arrayIndex, DepthStencilClearFlags::DepthAndStencil, DEPTH_FAR, 0);
 	}
 
 	void Renderer::Render(float interpFactor)
