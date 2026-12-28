@@ -16,6 +16,7 @@ namespace TEN::Renderer
 	constexpr auto PICTURE_COUNT_MAX   = 4;	   // Pictures drawn in one frame. The strongest win, then the largest on the screen.
 	constexpr auto PANE_PLANE_DISTANCE = 1.0f; // Distance of a face's corners from the mirror's plane.
 	constexpr auto PANE_OFFSET		   = 2.0f; // Distance of the picture before the face, against depth fighting.
+	constexpr auto PANE_CUT_DISTANCE   = 0.5f; // Distance before a faintly reflecting face from which on things are in its picture.
 	constexpr auto PANE_STRENGTH_NAME  = "MirrorStrength";
 
 	static float GetMaterialMirrorStrength(int materialIndex)
@@ -279,8 +280,10 @@ namespace TEN::Renderer
 		DrawHorizonAndSky(depthTarget, mirrorView);
 
 		// Move near plane into pane's plane. Otherwise what stands between camera and pane would hide the reflection.
+		// A faint picture lies in the face itself, so leave out what lies there too, e.g. the ceiling of a room below.
+		float clipDistance = pane.PicturePlane.w - ((pane.Strength < 1.0f) ? PANE_CUT_DISTANCE : 0.0f);
 		auto clip = Vector4::Transform(
-			Vector4(pane.PicturePlane.x, pane.PicturePlane.y, pane.PicturePlane.z, pane.PicturePlane.w), camera.View.Invert().Transpose());
+			Vector4(pane.PicturePlane.x, pane.PicturePlane.y, pane.PicturePlane.z, clipDistance), camera.View.Invert().Transpose());
 		auto corner = Vector4::Transform(
 			Vector4((clip.x < 0.0f) ? -1.0f : 1.0f, (clip.y < 0.0f) ? -1.0f : 1.0f, 1.0f, 1.0f), camera.Projection.Invert());
 		clip *= -corner.z / corner.Dot(clip);
