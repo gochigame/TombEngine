@@ -15,12 +15,16 @@ namespace TEN::Renderer::ConstantBuffers
 		// Used in SMAA S2x and 4x, for other modes just use 1.0 (no blending).
 		float BlendFactor = 0.0f;
 
-		// Can be ignored; purpose is to support interactive custom parameter tweaking.
+		// Quality preset.
 		float Threshold = 0.0f;
 		float MaxSearchSteps = 0.0f;
 		float MaxSearchStepsDiag = 0.0f;
 		//--
 		float CornerRounding = 0.0f;
 		Vector3 CSMAABuffer_Padding0;
+		//--
+
+		// 1 / width, 1 / height, width, height.
+		Vector4 RenderTargetMetrics = Vector4::Zero;
 	};
 }

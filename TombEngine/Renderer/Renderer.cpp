@@ -93,11 +93,11 @@ namespace TEN::Renderer
 		_videoSprite = {};
 	}
 
-	void Renderer::ReloadShaders(bool recompileAAShaders)
+	void Renderer::ReloadShaders()
 	{
 		try
 		{
-			_shaders.LoadShaders(_graphicsDevice->GetScreenWidth(), _graphicsDevice->GetScreenHeight(), recompileAAShaders);
+			_shaders.LoadShaders();
 		}
 		catch (const std::exception& e)
 		{

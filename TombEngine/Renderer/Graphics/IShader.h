@@ -16,7 +16,6 @@ namespace TEN::Renderer::Graphics
         std::string EntryPoint;
         ShaderType Type;
         std::map<std::string, std::string> Macros;
-        bool ForceRecompile = false;
         unsigned int CompileIndex = 0;
     };
 

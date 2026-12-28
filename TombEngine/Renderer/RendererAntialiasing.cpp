@@ -56,8 +56,21 @@ namespace TEN::Renderer
 		_shaders.Bind(Shader::SmaaEdgeDetection);
 		_shaders.Bind(Shader::SmaaColorEdgeDetection);
 		 
+		// Values of SMAA_PRESET_MEDIUM and SMAA_PRESET_ULTRA in SMAA.hlsli. No diagonal steps and full corner rounding
+		// are the same as SMAA_DISABLE_DIAG_DETECTION and SMAA_DISABLE_CORNER_DETECTION.
+		bool isUltra = (g_Configuration.AntialiasingMode == AntialiasingMode::High);
+		_stSMAABuffer.Threshold = isUltra ? 0.05f : 0.1f;
+		_stSMAABuffer.MaxSearchSteps = isUltra ? 32.0f : 8.0f;
+		_stSMAABuffer.MaxSearchStepsDiag = isUltra ? 16.0f : 0.0f;
+		_stSMAABuffer.CornerRounding = isUltra ? 25.0f : 100.0f;
+
+		float width = (float)_graphicsDevice->GetScreenWidth();
+		float height = (float)_graphicsDevice->GetScreenHeight();
+		_stSMAABuffer.RenderTargetMetrics = Vector4(1.0f / width, 1.0f / height, width, height);
+
 		_stSMAABuffer.BlendFactor = 1.0f;
 		UpdateConstantBuffer(&_stSMAABuffer, _cbSMAABuffer.get());
+		BindConstantBuffer(ShaderStage::VertexShader, static_cast<ConstantBufferRegister>(13), _cbSMAABuffer.get());
 		BindConstantBuffer(ShaderStage::PixelShader, static_cast<ConstantBufferRegister>(13), _cbSMAABuffer.get());
 
 		BindRenderTargetAsTexture(static_cast<TextureRegister>(0), _SMAASceneRenderTarget->GetRenderTarget(), SamplerStateRegister::LinearClamp);

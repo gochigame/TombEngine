@@ -33,6 +33,7 @@ TombEngine releases are located in this repository (alongside with Tomb Editor):
 * Fixed player being turned away from doors, switches and other fixed objects by a nearby wall while stepping to them.
 * Player no longer walks on the spot for 3 seconds if the way to a fixed object is blocked.
 * Statics whose mesh appears once in the view are drawn together. In debug mode, F8 toggles this.
+* Fixed SMAA antialiasing with compiled shaders made for another resolution or quality setting: both are now read at run time, and changing them no longer compiles shaders.
 * Fixed buffer overflows with long item names and custom format strings in inventory and savegame menus.
 
 ### Lua API Changes

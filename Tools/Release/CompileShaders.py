@@ -1,7 +1,7 @@
 """CompileShaders.py FXC SHADERS_DIR SHADER_MANAGER_CPP OUT_DIR
 
 Compiles every shader TEN loads with fxc, using the names, order and flags of ShaderManager.cpp, for systems whose
-D3D compiler can't compile them (Wine). SMAA needs the screen size at compile time: 2560x1440, ultra preset."""
+D3D compiler can't compile them (Wine)."""
 import re
 import subprocess
 import sys
@@ -9,7 +9,6 @@ from pathlib import Path
 
 fxc, shaders, source, out = sys.argv[1], Path(sys.argv[2]), Path(sys.argv[3]).read_text(encoding="utf-8-sig"), Path(sys.argv[4]).resolve()
 FLAGS = ["/nologo", "/Zpr", "/Ges", "/O3", "/Gis"]
-SMAA = ["SMAA_RT_METRICS float4(1.0 / 2560, 1.0 / 1440, 2560, 1440)", "SMAA_PRESET_ULTRA", "SMAA_HLSL_4_1 1"]
 LOAD = re.compile(r'\bLoad\(Shader::\w+, "(\w+)", "(\w*)", ShaderType::(\w+)(?:, ([\w.()]+|\{\}))?(?:, \w+)?\);')
 
 
@@ -27,7 +26,7 @@ def loads(name):
             if called[1] != "Load":
                 yield from loads(called[1])
         if m := LOAD.search(line):
-            yield m[1], m[2], m[3], SMAA if m[4] == "defines" else macros[m[4]] if m[4] and m[4] != "{}" else []
+            yield m[1], m[2], m[3], macros[m[4]] if m[4] and m[4] != "{}" else []
 
 
 out.mkdir(parents=True, exist_ok=True)

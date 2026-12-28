@@ -21,17 +21,17 @@ namespace TEN::Renderer::Utils
 		const IShader* Get(Shader shader);
 
 		void Initialize(IGraphicsDevice* graphicsDevice);
-		void LoadShaders(int width, int height, bool recompileAAShaders = false);
+		void LoadShaders();
 		void Bind(Shader shader, bool forceNull = false);
 
 	private:
 		void LoadCommonShaders();
 		void LoadPostprocessShaders();
 		void LoadBatchedShaders();
-		void LoadAAShaders(int width, int height, bool recompile);
+		void LoadAAShaders();
 
-		std::unique_ptr<IShader> LoadOrCompile(const std::string& fileName, const std::string& funcName, ShaderType type, std::map<std::string, std::string> defines, bool forceRecompile);
-		void		   Load(Shader shader, const std::string& fileName, const std::string& funcName, ShaderType type, std::map<std::string, std::string> defines, bool forceRecompile = false);
+		std::unique_ptr<IShader> LoadOrCompile(const std::string& fileName, const std::string& funcName, ShaderType type, std::map<std::string, std::string> defines);
+		void		   Load(Shader shader, const std::string& fileName, const std::string& funcName, ShaderType type, std::map<std::string, std::string> defines);
 		void		   Destroy(Shader shader);
 	};
 }

@@ -984,7 +984,7 @@ namespace TEN::Renderer::Native::DirectX11
 			}
 
 			bool loadedFromDisk = false;
-			if (!req.ForceRecompile && std::filesystem::exists(csoFileName))
+			if (std::filesystem::exists(csoFileName))
 			{
 				auto csoTime = std::filesystem::last_write_time(csoFileName);
 				auto srcTime = std::filesystem::last_write_time(srcFileNameWithExt);

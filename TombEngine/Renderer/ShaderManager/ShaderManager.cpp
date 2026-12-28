@@ -56,37 +56,14 @@ namespace TEN::Renderer::Utils
 		Load(Shader::VideoFrame, "PostProcess", "VideoFrame", ShaderType::Pixel, {});
 	}
 
-	void ShaderManager::LoadAAShaders(int width, int height, bool recompile)
+	void ShaderManager::LoadAAShaders()
 	{
-		auto string = std::stringstream{};
-		auto defines = std::map<std::string, std::string>{};
-
-		// Set up pixel size macro.
-		string << "float4(1.0 / " << width << ", 1.0 / " << height << ", " << width << ", " << height << ")";
-		auto pixelSizeText = string.str();
-		
-		defines["SMAA_RT_METRICS"] = pixelSizeText;
-
-		if (g_Configuration.AntialiasingMode == AntialiasingMode::Medium)
-		{
-			defines["SMAA_PRESET_MEDIUM"] = "";
-		}
-		else
-		{
-			defines["SMAA_PRESET_ULTRA"] = "";
-		}
-
-		// defines.push_back({ "SMAA_PREDICATION", "1" });
-
-		// Set up target macro.
-		defines["SMAA_HLSL_4_1"] = "1";
-
-		Load(Shader::SmaaEdgeDetection, "SMAA", "EdgeDetection", ShaderType::Vertex, defines, recompile);
-		Load(Shader::SmaaLumaEdgeDetection, "SMAA", "LumaEdgeDetection", ShaderType::Pixel, defines, recompile);
-		Load(Shader::SmaaColorEdgeDetection, "SMAA", "ColorEdgeDetection", ShaderType::Pixel, defines, recompile);
-		Load(Shader::SmaaDepthEdgeDetection, "SMAA", "DepthEdgeDetection", ShaderType::Pixel, defines, recompile);
-		Load(Shader::SmaaBlendingWeightCalculation, "SMAA", "BlendingWeightCalculation", ShaderType::PixelAndVertex, defines, recompile);
-		Load(Shader::SmaaNeighborhoodBlending, "SMAA", "NeighborhoodBlending", ShaderType::PixelAndVertex, defines, recompile);
+		Load(Shader::SmaaEdgeDetection, "SMAA", "EdgeDetection", ShaderType::Vertex, {});
+		Load(Shader::SmaaLumaEdgeDetection, "SMAA", "LumaEdgeDetection", ShaderType::Pixel, {});
+		Load(Shader::SmaaColorEdgeDetection, "SMAA", "ColorEdgeDetection", ShaderType::Pixel, {});
+		Load(Shader::SmaaDepthEdgeDetection, "SMAA", "DepthEdgeDetection", ShaderType::Pixel, {});
+		Load(Shader::SmaaBlendingWeightCalculation, "SMAA", "BlendingWeightCalculation", ShaderType::PixelAndVertex, {});
+		Load(Shader::SmaaNeighborhoodBlending, "SMAA", "NeighborhoodBlending", ShaderType::PixelAndVertex, {});
 
 		Load(Shader::Fxaa, "FXAA", "", ShaderType::Pixel, {});
 	}
@@ -143,7 +120,7 @@ namespace TEN::Renderer::Utils
 		Load(Shader::GBufferBatchedStatics, "GBuffer", "Objects", ShaderType::Vertex, batched);
 	}
 
-	void ShaderManager::LoadShaders(int width, int height, bool recompileAAShaders)
+	void ShaderManager::LoadShaders()
 	{
 		TENLog("Loading shaders...", LogLevel::Info);
 
@@ -153,10 +130,7 @@ namespace TEN::Renderer::Utils
 		// Reset compile counter.
 		_compileCounter = 0;
 
-		// LoadAAShaders should always be the first in the list, so that when AA settings are changed,
-		// they recompile with the same index as before.
-
-		LoadAAShaders(width, height, recompileAAShaders); 
+		LoadAAShaders();
 		LoadCommonShaders();
 		LoadPostprocessShaders();
 		LoadBatchedShaders();
@@ -179,7 +153,7 @@ namespace TEN::Renderer::Utils
 		_graphicsDevice->BindShader(ShaderStage::PixelShader, shaderObj.get(), forceNull);
 	}
 
-	std::unique_ptr<IShader> ShaderManager::LoadOrCompile(const std::string& fileName, const std::string& funcName, ShaderType type, std::map<std::string, std::string> defines, bool forceRecompile)
+	std::unique_ptr<IShader> ShaderManager::LoadOrCompile(const std::string& fileName, const std::string& funcName, ShaderType type, std::map<std::string, std::string> defines)
 	{
 		// Define paths for native (uncompiled) shaders and compiled shaders.
 		auto shaderPath = GetAssetPath("Shaders/");
@@ -193,7 +167,6 @@ namespace TEN::Renderer::Utils
 		request.FileName = fileName;
 		request.CompileIndex = _compileCounter;
 		request.EntryPoint = funcName;
-		request.ForceRecompile = forceRecompile;
 		request.Macros = defines;
 		request.SourceDirectory = shaderPath;
 		request.Type = type;
@@ -205,10 +178,10 @@ namespace TEN::Renderer::Utils
 		return shader;
 	}
 
-	void ShaderManager::Load(Shader shader, const std::string& fileName, const std::string& funcName, ShaderType type, std::map<std::string, std::string> defines, bool forceRecompile)
+	void ShaderManager::Load(Shader shader, const std::string& fileName, const std::string& funcName, ShaderType type, std::map<std::string, std::string> defines)
 	{
 		Destroy(shader);
-		_shaders[(int)shader] = LoadOrCompile(fileName, funcName, type, defines, forceRecompile);
+		_shaders[(int)shader] = LoadOrCompile(fileName, funcName, type, defines);
 	}
 
 	void ShaderManager::Destroy(Shader shader)

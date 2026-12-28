@@ -31,7 +31,7 @@ namespace TEN::Renderer
 		InitializeCommonTextures();
 
 		// Load shaders.
-		_shaders.LoadShaders(w, h);
+		_shaders.LoadShaders();
 
 		// Initialize input layout using first vertex shader.
 		std::vector<RendererInputLayoutField> inputLayoutItems;

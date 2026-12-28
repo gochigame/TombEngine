@@ -41,8 +41,7 @@ cbuffer SMAABuffer : register(b13)
     float blendFactor;
 
     /**
-     * This can be ignored; its purpose is to support interactive custom parameter
-     * tweaking.
+     * Quality preset, see Renderer::ApplySMAA.
      */
     float threshld;
     float maxSearchSteps;
@@ -50,25 +49,19 @@ cbuffer SMAABuffer : register(b13)
     //--
     float cornerRounding;
     float3 SMAABuffer_Padding0;
+    //--
+    float4 renderTargetMetrics; // 1 / width, 1 / height, width, height
 };
 
-// Use a real macro here for maximum performance!
-#ifndef SMAA_RT_METRICS // This is just for compilation-time syntax checking.
-#define SMAA_RT_METRICS float4(1.0 / 1280.0, 1.0 / 720.0, 1280.0, 720.0)
-#endif
-
-// Set the HLSL version:
-#ifndef SMAA_HLSL_4_1
-#define SMAA_HLSL_4
-#endif
-
-// Set preset defines:
-#ifdef SMAA_PRESET_CUSTOM
+// Size and quality come from the constant buffer, so that one compiled shader fits every resolution and setting.
+#define SMAA_RT_METRICS renderTargetMetrics
 #define SMAA_THRESHOLD threshld
 #define SMAA_MAX_SEARCH_STEPS maxSearchSteps
 #define SMAA_MAX_SEARCH_STEPS_DIAG maxSearchStepsDiag
 #define SMAA_CORNER_ROUNDING cornerRounding
-#endif
+
+// Set the HLSL version:
+#define SMAA_HLSL_4_1 1
 
 // And include our header!
 #include "SMAA.hlsli"
