@@ -356,18 +356,6 @@ namespace TEN::Renderer
 
 	void Renderer::DrawMirrorPanePictures()
 	{
-		// TRIAL: TEN_SOFT="spread dark gain blocks", spread as part of the screen's height.
-		static float spread = 0.0f;
-		static unsigned int trial = []
-		{
-			float dark = 0.5f, gain = 1.0f, blocks = 4.0f;
-			if (const char* text = std::getenv("TEN_SOFT"))
-				sscanf_s(text, "%f %f %f %f", &spread, &dark, &gain, &blocks);
-
-			auto pack = [](float value) { return (unsigned int)(std::clamp(value, 0.0f, 1.0f) * 255.0f + 0.5f); };
-			return (pack(dark) | (pack(gain / 4.0f) << 8) | (pack(blocks / 16.0f) << 16));
-		}();
-
 		for (int i = 0; i < _mirrorPicturesToDraw.size(); i++)
 		{
 			for (const auto* pane : _mirrorPicturesToDraw[i].Panes)
@@ -387,8 +375,6 @@ namespace TEN::Renderer
 					{
 						triangle[k].Position = pane->Vertices[j + k];
 						triangle[k].UV.x = pane->Strength;
-						triangle[k].UV.y = spread;
-						triangle[k].Color = trial;
 					}
 
 					_primitiveBatch->DrawTriangle(triangle[0], triangle[1], triangle[2]);
