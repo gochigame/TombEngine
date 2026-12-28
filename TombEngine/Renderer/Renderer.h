@@ -543,6 +543,7 @@ namespace TEN::Renderer
 		bool IsStaticBatched(int objectNumber);
 		void PrepareStaticBatches(RenderView& view);
 		void InitializeMirrorPanes();
+		std::vector<RendererDoor*> GetShutDoorPortals();
 		void DrawMirrorPanes(RenderView& view);
 		void DrawMirrorPicture(const RendererMirrorPicture& picture, IRenderSurface2D& target, const RenderView& view);
 		void DrawMirrorPanePictures();

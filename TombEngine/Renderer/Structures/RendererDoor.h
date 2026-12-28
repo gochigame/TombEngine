@@ -10,6 +10,7 @@ namespace TEN::Renderer::Structures
 	{
 		bool Visited;
 		bool InvisibleFromCamera;
+		bool Shut = false; // Not walked through. Set only while mirror panes are ranked.
 		float DotProduct;
 		short RoomNumber;
 		Vector3 Normal;

@@ -22,5 +22,6 @@ namespace TEN::Renderer::Structures
 		std::vector<RendererMirrorPane*> Panes		= {};
 		Vector4							 ScreenRect = Vector4::Zero; // Around those of all panes.
 		float							 Strength	= 0.0f;			 // Highest of all panes.
+		bool							 BehindDoor = false;		 // All panes are only seen through shut doors.
 	};
 }

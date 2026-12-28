@@ -2,6 +2,7 @@
 #include "Renderer/Renderer.h"
 
 #include "Game/camera.h"
+#include "Game/itemdata/door_data.h"
 #include "Specific/level.h"
 
 // Mirrors whose record reflects nothing by itself (all reflection flags off): the faces of the mirror's room which lie in
@@ -13,7 +14,7 @@
 
 namespace TEN::Renderer
 {
-	constexpr auto PICTURE_COUNT_MAX   = 4;	   // Pictures drawn in one frame. The strongest win, then the largest on the screen.
+	constexpr auto PICTURE_COUNT_MAX   = 4;	   // Pictures drawn in one frame. Those not behind shut doors win, then the strongest, then the largest.
 	constexpr auto PANE_PLANE_DISTANCE = 1.0f; // Distance of a face's corners from the mirror's plane.
 	constexpr auto PANE_OFFSET		   = 2.0f; // Distance of the picture before the face, against depth fighting.
 	constexpr auto PANE_CUT_DISTANCE   = 0.5f; // Distance before a faintly reflecting face from which on things are in its picture.
@@ -128,6 +129,46 @@ namespace TEN::Renderer
 		}
 	}
 
+	// Gets portals which are filled by a shut door, from both sides.
+	std::vector<RendererDoor*> Renderer::GetShutDoorPortals()
+	{
+		auto portals = std::vector<RendererDoor*>{};
+		for (const auto& item : g_Level.Items)
+		{
+			if (item.ObjectNumber == NO_VALUE || item.RoomNumber == NO_VALUE || !item.Data.is<DOOR_DATA>())
+				continue;
+
+			// Lift doors never tell that they are open. A push/pull door shut by script still counts as opened, but isn't active.
+			if (item.ObjectNumber == ID_LIFT_DOORS1 || item.ObjectNumber == ID_LIFT_DOORS2 ||
+				(((const DOOR_DATA&)item.Data).opened && item.Status != ITEM_NOT_ACTIVE))
+			{
+				continue;
+			}
+
+			// Portal must face the door, stand on its sill and be no wider than its sector. It lies at the sector's edge.
+			auto sectorCenter = Vector3(
+				(floor(item.Pose.Position.x / (float)BLOCK(1)) + 0.5f) * BLOCK(1), 0.0f,
+				(floor(item.Pose.Position.z / (float)BLOCK(1)) + 0.5f) * BLOCK(1));
+			short yaw = item.Pose.Orientation.y;
+			for (auto& room : _rooms)
+			{
+				for (auto& portal : room.Doors)
+				{
+					const auto& box = portal.Aabb;
+					if (abs((portal.Normal.x * phd_sin(yaw)) + (portal.Normal.z * phd_cos(yaw))) > 0.5f &&
+						abs(box.Center.x - sectorCenter.x) + box.Extents.x <= BLOCK(0.5f) + 1.0f &&
+						abs(box.Center.z - sectorCenter.z) + box.Extents.z <= BLOCK(0.5f) + 1.0f &&
+						abs(box.Center.y + box.Extents.y - item.Pose.Position.y) <= CLICK(1))
+					{
+						portals.push_back(&portal);
+					}
+				}
+			}
+		}
+
+		return portals;
+	}
+
 	// Finds the panes in view and draws the scene behind each into its render target.
 	// Rooms keep only one list of what is drawn, so it must be called before the main view is collected.
 	void Renderer::DrawMirrorPanes(RenderView& view)
@@ -175,7 +216,7 @@ namespace TEN::Renderer
 
 		// Leave out panes in rooms which aren't seen, or only through portals beside the pane.
 		CollectRooms(view, true);
-		panes.erase(std::remove_if(panes.begin(), panes.end(), [this](const RendererMirrorPane* pane)
+		auto isHidden = [this](const RendererMirrorPane* pane)
 		{
 			const auto& rect = pane->ScreenRect;
 			const auto& ports = _rooms[pane->RoomNumber].WalkedViewPorts;
@@ -183,7 +224,8 @@ namespace TEN::Renderer
 			{
 				return (port.x < rect.z && port.z > rect.x && port.y < rect.w && port.w > rect.y);
 			});
-		}), panes.end());
+		};
+		panes.erase(std::remove_if(panes.begin(), panes.end(), isHidden), panes.end());
 		view.Clear();
 
 		for (auto* pane : panes)
@@ -207,12 +249,31 @@ namespace TEN::Renderer
 			it->Strength = std::max(it->Strength, pane->Strength);
 		}
 
+		// If places are short, walk again with shut doors closed.
+		if (pictures.size() > PICTURE_COUNT_MAX)
+		{
+			auto portals = GetShutDoorPortals();
+			for (auto* portal : portals)
+				portal->Shut = true;
+
+			CollectRooms(view, true);
+			for (auto& picture : pictures)
+				picture.BehindDoor = std::all_of(picture.Panes.begin(), picture.Panes.end(), isHidden);
+			view.Clear();
+
+			for (auto* portal : portals)
+				portal->Shut = false;
+		}
+
 		auto getArea = [](const RendererMirrorPicture& picture)
 		{
 			return ((picture.ScreenRect.z - picture.ScreenRect.x) * (picture.ScreenRect.w - picture.ScreenRect.y));
 		};
 		std::stable_sort(pictures.begin(), pictures.end(), [&](const RendererMirrorPicture& picture0, const RendererMirrorPicture& picture1)
 		{
+			if (picture0.BehindDoor != picture1.BehindDoor)
+				return picture1.BehindDoor;
+
 			if (picture0.Strength != picture1.Strength)
 				return (picture0.Strength > picture1.Strength);
 

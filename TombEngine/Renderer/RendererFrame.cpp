@@ -356,7 +356,7 @@ namespace TEN::Renderer
 		{
 			auto* door = &room->Doors[i];
 
-			if (door->InvisibleFromCamera)
+			if (door->InvisibleFromCamera || door->Shut)
 				continue;
 
 			if (!door->Visited)
