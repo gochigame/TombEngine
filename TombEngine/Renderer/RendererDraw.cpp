@@ -122,7 +122,7 @@ namespace TEN::Renderer
 	{
 		for (int step = 0; step < _shadowMap->GetRenderTarget()->GetArraySize(); step++)
 		{
-			_graphicsDevice->ClearRenderTarget2D(_shadowMap->GetRenderTarget(), step, Colors::Black); // Black is DEPTH_FAR.
+			_graphicsDevice->ClearRenderTarget2D(_shadowMap->GetRenderTarget(), step, Colors::White); // Holds 1 - depth, so white is far.
 			_graphicsDevice->ClearDepthStencil(_shadowMap->GetDepthTarget(), step, DepthStencilClearFlags::DepthAndStencil, DEPTH_FAR, 0);
 		}
 	}

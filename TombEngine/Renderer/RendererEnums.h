@@ -45,8 +45,8 @@ constexpr auto HUD_ZERO_Y = -DISPLAY_SPACE_RES.y;
 
 // Depth is reversed: 1 at the near plane, 0 at the far plane. Floats are finest near 0, which makes up for the
 // perspective's coarseness far away, so that faces close to each other don't flicker there.
-// Everything which writes, clears or compares depth must follow: CreateProjection(), Frustum, the depth states and shadow
-// sampler in DX11GraphicsDevice, and in shaders all which use SV_POSITION.z or the depth texture.
+// Everything which writes, clears or compares depth must follow: CreateProjection(), Frustum, the depth states in
+// DX11GraphicsDevice, and in shaders all which use SV_POSITION.z or the depth texture.
 constexpr float DEPTH_NEAR = 1.0f;
 constexpr float DEPTH_FAR  = 0.0f;
 

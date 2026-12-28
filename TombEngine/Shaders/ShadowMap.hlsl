@@ -43,5 +43,6 @@ PixelShaderInput VS(VertexShaderInput input)
 
 float4 PS(PixelShaderInput input) : SV_TARGET
 {
-	return float4(input.PositionCopy.z / input.PositionCopy.w, 0, 0, 0);
+	// Depth is reversed, but the shadow map holds it with 1 as farthest.
+	return float4(1.0f - (input.PositionCopy.z / input.PositionCopy.w), 0, 0, 0);
 }
