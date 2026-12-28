@@ -16,8 +16,7 @@ namespace TEN::Renderer
 {
 	constexpr auto PICTURE_COUNT_MAX   = 4;	   // Pictures drawn in one frame. Those not behind shut doors win, then the strongest, then the largest.
 	constexpr auto PANE_PLANE_DISTANCE = 1.0f; // Distance of a face's corners from the mirror's plane.
-	constexpr auto PANE_OFFSET		   = 2.0f; // Distance of the picture before the face, against depth fighting.
-	constexpr auto PANE_CUT_DISTANCE   = 0.5f; // Distance before a faintly reflecting face from which on things are in its picture.
+	constexpr auto PANE_CUT_DISTANCE   = 0.5f; // Distance before the plane from which on things are in the picture.
 	constexpr auto PANE_STRENGTH_NAME  = "MirrorStrength";
 
 	static float GetMaterialMirrorStrength(int materialIndex)
@@ -25,16 +24,6 @@ namespace TEN::Renderer
 		const auto& material = g_Level.Materials[materialIndex];
 		int index = material.GetPropertyIndex(PANE_STRENGTH_NAME);
 		return ((index == NO_VALUE) ? 1.0f : std::clamp(material.GetProperty(index)->Value.x, 0.0f, 1.0f));
-	}
-
-	// Corners of a mirror are put into the plane of its picture. A faint picture lies in the face itself.
-	static Vector3 GetPaneVertex(const RendererMirrorPane& pane, int index)
-	{
-		const auto& vertex = pane.Vertices[index];
-		if (pane.Strength < 1.0f)
-			return vertex;
-
-		return (vertex - (pane.PicturePlane.Normal() * pane.PicturePlane.DotCoordinate(vertex)));
 	}
 
 	// Gets rectangle of what is seen of pane before near plane. If nothing is, left is greater than right.
@@ -54,7 +43,7 @@ namespace TEN::Renderer
 			Vector4 points[3] = {};
 			for (int j = 0; j < 3; j++)
 			{
-				auto vertex = GetPaneVertex(pane, i + j);
+				const auto& vertex = pane.Vertices[i + j];
 				points[j] = Vector4::Transform(Vector4(vertex.x, vertex.y, vertex.z, 1.0f), camera.ViewProjection);
 			}
 
@@ -108,7 +97,8 @@ namespace TEN::Renderer
 					if (vertices.size() != poly.indices.size())
 						continue;
 
-					// Same triangles as the face itself, so that both have the same depth.
+					// Same triangles as the face itself, so that both have the same depth. A gap between them would not do: far from
+					// the level's origin, depth is too coarse for it.
 					if (vertices.size() == 4)
 						pane.Vertices.insert(pane.Vertices.end(), { vertices[0], vertices[1], vertices[3], vertices[2], vertices[3], vertices[1] });
 					else
@@ -193,13 +183,7 @@ namespace TEN::Renderer
 				if (pane.Strength < 1.0f && (g_Level.Rooms[pane.RoomNumber].flags & ENV_FLAG_WATER))
 					continue;
 
-				// Reflect where the picture is shown. Otherwise one looks past the reflected frame at the pane's edge.
-				// What lies flat on a faintly reflecting floor must cover the picture, so there it is not before the face.
-				pane.PicturePlane = pane.Plane;
-				if (pane.Strength == 1.0f)
-					pane.PicturePlane.w -= PANE_OFFSET;
-
-				if (pane.PicturePlane.DotCoordinate(view.Camera.WorldPosition) <= 0.0f)
+				if (pane.Plane.DotCoordinate(view.Camera.WorldPosition) <= 0.0f)
 					continue;
 
 				auto rect = GetPaneScreenRect(pane, view.Camera);
@@ -232,7 +216,7 @@ namespace TEN::Renderer
 		{
 			auto it = std::find_if(pictures.begin(), pictures.end(), [pane](const RendererMirrorPicture& picture)
 			{
-				return (picture.Panes[0]->PicturePlane == pane->PicturePlane);
+				return (picture.Panes[0]->Plane == pane->Plane);
 			});
 
 			if (it == pictures.end())
@@ -304,7 +288,7 @@ namespace TEN::Renderer
 
 		// Reflect camera itself, not the scene: its picture is the reflection with left and right exchanged, which the
 		// pane's shader turns back. So faces keep their winding, and all shaders and cull modes work as they are.
-		auto reflection = Matrix::CreateReflection(pane.PicturePlane);
+		auto reflection = Matrix::CreateReflection(pane.Plane);
 
 		auto mirrorView = view;
 		auto& camera = mirrorView.Camera;
@@ -341,10 +325,9 @@ namespace TEN::Renderer
 		DrawHorizonAndSky(depthTarget, mirrorView);
 
 		// Move near plane into pane's plane. Otherwise what stands between camera and pane would hide the reflection.
-		// A faint picture lies in the face itself, so leave out what lies there too, e.g. the ceiling of a room below.
-		float clipDistance = pane.PicturePlane.w - ((pane.Strength < 1.0f) ? PANE_CUT_DISTANCE : 0.0f);
+		// Leave out what lies in the plane too, e.g. the ceiling of a room below a floor.
 		auto clip = Vector4::Transform(
-			Vector4(pane.PicturePlane.x, pane.PicturePlane.y, pane.PicturePlane.z, clipDistance), camera.View.Invert().Transpose());
+			Vector4(pane.Plane.x, pane.Plane.y, pane.Plane.z, pane.Plane.w - PANE_CUT_DISTANCE), camera.View.Invert().Transpose());
 		auto corner = Vector4::Transform(
 			Vector4((clip.x < 0.0f) ? -1.0f : 1.0f, (clip.y < 0.0f) ? -1.0f : 1.0f, 1.0f, 1.0f), camera.Projection.Invert());
 		clip *= -corner.z / corner.Dot(clip);
@@ -389,7 +372,7 @@ namespace TEN::Renderer
 					Vertex triangle[3] = {};
 					for (int k = 0; k < 3; k++)
 					{
-						triangle[k].Position = GetPaneVertex(*pane, j + k);
+						triangle[k].Position = pane->Vertices[j + k];
 						triangle[k].UV.x = pane->Strength;
 					}
 
