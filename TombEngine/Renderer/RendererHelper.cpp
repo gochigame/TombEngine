@@ -525,7 +525,8 @@ namespace TEN::Renderer
 	// Find rooms which static reaches into through portals, so that it is drawn if only they are visible.
 	void Renderer::UpdateStaticGuests(RendererStatic& rendererStatic)
 	{
-		constexpr int MAX_DEPTH = 2;
+		constexpr int   MAX_DEPTH = 2;
+		constexpr float MARGIN	  = 2.0f; // Visibility box may be 1 unit larger than mesh, e.g. below the floor on which it stands.
 
 		for (int roomNumber : rendererStatic.GuestRooms)
 		{
@@ -542,9 +543,9 @@ namespace TEN::Renderer
 
 		// Static which only touches a portal doesn't reach through it.
 		auto box = nativeRoom.mesh[rendererStatic.IndexInRoom].GetVisibilityObb();
-		box.Extents.x = std::max(box.Extents.x - 1.0f, 0.0f);
-		box.Extents.y = std::max(box.Extents.y - 1.0f, 0.0f);
-		box.Extents.z = std::max(box.Extents.z - 1.0f, 0.0f);
+		box.Extents.x = std::max(box.Extents.x - MARGIN, 0.0f);
+		box.Extents.y = std::max(box.Extents.y - MARGIN, 0.0f);
+		box.Extents.z = std::max(box.Extents.z - MARGIN, 0.0f);
 
 		auto roomNumbers = std::vector<int>{ rendererStatic.RoomNumber };
 		int first = 0;
