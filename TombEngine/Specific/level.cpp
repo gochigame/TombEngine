@@ -1671,6 +1671,13 @@ bool LoadLevel(const std::string& path, bool partial)
 		}
 		else
 		{
+			// Statics are back at their first places, but renderer still has the last ones.
+			for (auto& room : g_Level.Rooms)
+			{
+				for (auto& staticObj : room.mesh)
+					staticObj.Move();
+			}
+
 			SetScreenFadeIn(FADE_SCREEN_SPEED, true);
 			StopSoundTracks(SOUND_XFADETIME_LEVELJUMP);
 		}

@@ -525,8 +525,7 @@ namespace TEN::Renderer
 	// Find rooms which static reaches into through portals, so that it is drawn if only they are visible.
 	void Renderer::UpdateStaticGuests(RendererStatic& rendererStatic)
 	{
-		constexpr int   MAX_DEPTH = 2;
-		constexpr float MARGIN	  = 2.0f; // Visibility box may be 1 unit larger than mesh, e.g. below the floor on which it stands.
+		constexpr float MARGIN = 2.0f; // Visibility box may be 1 unit larger than mesh, e.g. below the floor on which it stands.
 
 		for (int roomNumber : rendererStatic.GuestRooms)
 		{
@@ -547,22 +546,18 @@ namespace TEN::Renderer
 		box.Extents.y = std::max(box.Extents.y - MARGIN, 0.0f);
 		box.Extents.z = std::max(box.Extents.z - MARGIN, 0.0f);
 
+		// List grows while it is gone through, because static may reach through several rooms.
 		auto roomNumbers = std::vector<int>{ rendererStatic.RoomNumber };
-		int first = 0;
-		for (int depth = 0; depth < MAX_DEPTH; depth++)
+		for (int i = 0; i < roomNumbers.size(); i++)
 		{
-			int last = (int)roomNumbers.size();
-			for (; first < last; first++)
+			for (const auto& door : _rooms[roomNumbers[i]].Doors)
 			{
-				for (const auto& door : _rooms[roomNumbers[first]].Doors)
-				{
-					const auto& vertices = door.AbsoluteVertices;
+				const auto& vertices = door.AbsoluteVertices;
 
-					if (!TEN::Utils::Contains(roomNumbers, (int)door.RoomNumber) && box.Intersects(door.Aabb) &&
-						(box.Intersects(vertices[0], vertices[1], vertices[2]) || box.Intersects(vertices[0], vertices[2], vertices[3])))
-					{
-						roomNumbers.push_back(door.RoomNumber);
-					}
+				if (!TEN::Utils::Contains(roomNumbers, (int)door.RoomNumber) && box.Intersects(door.Aabb) &&
+					(box.Intersects(vertices[0], vertices[1], vertices[2]) || box.Intersects(vertices[0], vertices[2], vertices[3])))
+				{
+					roomNumbers.push_back(door.RoomNumber);
 				}
 			}
 		}
