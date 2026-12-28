@@ -62,8 +62,8 @@ PixelShaderInput VS(VertexShaderInput input)
 			GetWaterEffectDepthFactor(pos, CamPositionWS.xyz, WaterEffectDepth));
 		float attenuation = depthAttenuation * WaterEffectStrength;
 		float factor = InterpolatedFrame + (pos.x + pos.z) * 0.2f;
-		float xOffset = (sin(factor * PI / 20.0f)) * (screenPos.z / 1024.0f) * 3.0f * attenuation;
-		float yOffset = (cos(factor * PI / 20.0f)) * (screenPos.z / 1024.0f) * 3.0f * attenuation;
+		float xOffset = (sin(factor * PI / 20.0f)) * (screenPos.w / 1024.0f) * 3.0f * attenuation;
+		float yOffset = (cos(factor * PI / 20.0f)) * (screenPos.w / 1024.0f) * 3.0f * attenuation;
 		screenPos.x += xOffset * weight;
 		screenPos.y += yOffset * weight;
 	}

@@ -62,6 +62,7 @@ namespace TEN::Renderer::Native::DirectX11
 		ComPtr<ID3D11RasterizerState> _cullCounterClockwiseRasterizerState = nullptr;
 		ComPtr<ID3D11RasterizerState> _cullClockwiseRasterizerState = nullptr;
 		ComPtr<ID3D11RasterizerState> _cullNoneRasterizerState = nullptr;
+		ComPtr<ID3D11RasterizerState> _cullNoneNearerRasterizerState = nullptr;
 		
 		ComPtr<ID3D11InputLayout> _inputLayout = nullptr;
 		ComPtr<ID3D11InputLayout> _fullscreenTriangleInputLayout = nullptr;

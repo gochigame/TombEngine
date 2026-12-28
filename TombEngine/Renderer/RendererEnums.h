@@ -137,7 +137,8 @@ enum class CullMode
 	None = 0,
 	Clockwise = 1,
 	CounterClockwise = 2,
-	Wireframe = 3
+	Wireframe = 3,
+	NoneNearer = 4 // No culling, and drawn a few steps of the depth buffer nearer.
 };
 
 enum class ShadowMode

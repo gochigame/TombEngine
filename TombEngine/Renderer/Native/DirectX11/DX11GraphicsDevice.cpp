@@ -246,6 +246,10 @@ namespace TEN::Renderer::Native::DirectX11
 			_context->RSSetState(_cullNoneRasterizerState.Get());
 			break;
 
+		case CullMode::NoneNearer:
+			_context->RSSetState(_cullNoneNearerRasterizerState.Get());
+			break;
+
 		case CullMode::CounterClockwise:
 			_context->RSSetState(_cullCounterClockwiseRasterizerState.Get());
 			break;
@@ -762,6 +766,11 @@ namespace TEN::Renderer::Native::DirectX11
 		rasterizerStateDesc.AntialiasedLineEnable = true;
 		rasterizerStateDesc.ScissorEnable = true;
 		throwIfFailed(_device->CreateRasterizerState(&rasterizerStateDesc, _cullNoneRasterizerState.GetAddressOf()));
+
+		// Depth is reversed, so nearer is a positive bias. A step is that of the triangle's nearest point, as is the
+		// error with which its depth is interpolated.
+		rasterizerStateDesc.DepthBias = 4;
+		throwIfFailed(_device->CreateRasterizerState(&rasterizerStateDesc, _cullNoneNearerRasterizerState.GetAddressOf()));
 
 		D3D11_SAMPLER_DESC samplerStateDesc = {};
 		samplerStateDesc.Filter = D3D11_FILTER_MIN_MAG_MIP_POINT;

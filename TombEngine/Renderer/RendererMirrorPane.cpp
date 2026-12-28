@@ -361,7 +361,7 @@ namespace TEN::Renderer
 			for (const auto* pane : _mirrorPicturesToDraw[i].Panes)
 			{
 				SetBlendMode((pane->Strength < 1.0f) ? BlendMode::AlphaBlend : BlendMode::Opaque);
-				SetCullMode(CullMode::None);
+				SetCullMode(CullMode::NoneNearer); // Picture lies in the face it is drawn over.
 				_shaders.Bind(Shader::MirrorPane);
 				_graphicsDevice->SetPrimitiveType(PrimitiveType::TriangleList);
 				_graphicsDevice->SetInputLayout(_vertexInputLayout.get());
