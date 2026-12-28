@@ -14,7 +14,7 @@
 
 namespace TEN::Renderer
 {
-	constexpr auto PICTURE_COUNT_MAX   = 4;	   // Pictures drawn in one frame. Those not behind shut doors win, then the strongest, then the largest.
+	constexpr auto PICTURE_COUNT_MAX   = 4;	   // Pictures drawn in one frame. Those not behind shut doors win, then the largest on the screen.
 	constexpr auto PANE_PLANE_DISTANCE = 1.0f; // Distance of a face's corners from the mirror's plane.
 	constexpr auto PANE_CUT_DISTANCE   = 0.5f; // Distance before the face at which the picture is reflected and cut.
 	constexpr auto PANE_STRENGTH_NAME  = "MirrorStrength";
@@ -261,9 +261,6 @@ namespace TEN::Renderer
 		{
 			if (picture0.BehindDoor != picture1.BehindDoor)
 				return picture1.BehindDoor;
-
-			if (picture0.Strength != picture1.Strength)
-				return (picture0.Strength > picture1.Strength);
 
 			return (getArea(picture0) > getArea(picture1));
 		});
