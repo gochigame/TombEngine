@@ -44,6 +44,10 @@ enum GAME_OBJECT_ID : short;
 		BoundingOrientedBox GetObb() const;
 		BoundingOrientedBox GetVisibilityObb() const;
 
+		// Utilities
+
+		void Move(); // Must be called if pose or slot is changed.
+
 	private:
 		// Helpers
 

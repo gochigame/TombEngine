@@ -28,6 +28,7 @@ namespace TEN::Renderer::Structures
 		std::vector<RendererBucket> Buckets;
 		std::vector<RendererLight> Lights;
 		std::vector<RendererStatic> Statics;
+		std::vector<RendererStatic*> Guests; // Statics of other rooms which reach into this one. Belong to room number, not to flipped block.
 		std::vector<RendererItem*> ItemsToDraw;
 		std::vector<RendererEffect*> EffectsToDraw;
 		std::vector<RendererStatic*> StaticsToDraw;

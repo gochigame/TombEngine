@@ -11,6 +11,8 @@ namespace TEN::Renderer::Structures
 		int ObjectNumber;
 		int RoomNumber;
 		int IndexInRoom;
+		unsigned int CollectionNumber = 0; // Last pass which collected this static.
+		std::vector<int> GuestRooms = {};  // Other rooms which this static reaches into.
 
 		Pose 	PrevPose;
 		Pose	Pose;

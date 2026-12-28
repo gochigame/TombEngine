@@ -2,6 +2,7 @@
 #include "Game/StaticMesh.h"
 
 #include "Game/Setup.h"
+#include "Renderer/Renderer.h"
 
 //namespace TEN
 //{
@@ -17,6 +18,12 @@
 		auto aabb = Statics[Slot].collisionBox;
 		ScaleAabb(aabb);
 		return aabb;
+	}
+
+	void StaticMesh::Move()
+	{
+		Dirty = true;
+		g_Renderer.UpdateStaticGuests(*this);
 	}
 
 	void StaticMesh::ScaleAabb(GameBoundingBox& aabb) const

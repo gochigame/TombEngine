@@ -626,6 +626,14 @@ namespace TEN::Renderer
 				}
 			}
 		}
+
+		// Portals of all rooms are needed.
+		for (auto& room : _rooms)
+		{
+			for (auto& staticObj : room.Statics)
+				UpdateStaticGuests(staticObj);
+		}
+
 		_roomsVertexBuffer = _graphicsDevice->CreateVertexBuffer((int)_roomsVertices.size(), sizeof(Vertex), _roomsVertices.data());
 		_roomsIndexBuffer = _graphicsDevice->CreateIndexBuffer((int)_roomsIndices.size(), _roomsIndices.data());
 

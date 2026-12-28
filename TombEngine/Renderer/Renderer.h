@@ -420,6 +420,8 @@ namespace TEN::Renderer
 		int  GetItemDrawRoomNumber(const ItemInfo& item, int listRoomNumber, RenderView& renderView);
 		void CollectItems(short roomNumber, RenderView& renderView);
 		void CollectStatics(short roomNumber, RenderView& renderView);
+		void CollectStatic(RendererStatic& rendererStatic, RenderView& renderView);
+		void UpdateStaticGuests(RendererStatic& rendererStatic);
 		void CollectLights(const Vector3& pos, float radius, int roomNumber, int prevRoomNumber, bool prioritizeShadowLight, bool useCachedRoomLights, std::vector<RendererLightNode>* roomsLights, std::vector<RendererLight*>* outputLights);
 		void CollectLightsForItem(RendererItem* item);
 		void CollectLightsForEffect(short roomNumber, RendererEffect* effect);
@@ -827,6 +829,7 @@ namespace TEN::Renderer
 		void ChangeScreenResolution(int width, int height, bool windowed, bool resyncWindow = true);
 		void FlipRooms(short roomNumber1, short roomNumber2);
 		void UpdateRoomCrossReferences(short roomNumber);
+		void UpdateStaticGuests(const StaticMesh& nativeStatic);
 		void UpdateLaraAnimations(bool force);
 		void UpdateItemAnimations(int itemNumber, bool force);
 		std::vector<BoundingSphere> GetSpheres(int itemNumber);

@@ -476,10 +476,25 @@ namespace TEN::Renderer
 
 	void Renderer::FlipRooms(short roomNumber1, short roomNumber2)
 	{
+		// Rooms which these statics reach into may change, because portals are swapped too.
+		auto statics = std::vector<RendererStatic*>{};
+		for (int roomNumber : { roomNumber1, roomNumber2 })
+		{
+			auto& room = _rooms[roomNumber];
+			statics.insert(statics.end(), room.Guests.begin(), room.Guests.end());
+
+			for (auto& staticObj : room.Statics)
+				statics.push_back(&staticObj);
+		}
+
 		std::swap(_rooms[roomNumber1], _rooms[roomNumber2]);
+		std::swap(_rooms[roomNumber1].Guests, _rooms[roomNumber2].Guests);
 
 		UpdateRoomCrossReferences(roomNumber1);
 		UpdateRoomCrossReferences(roomNumber2);
+
+		for (auto* staticObj : statics)
+			UpdateStaticGuests(*staticObj);
 
 		_invalidateCache = true;
 	}
@@ -496,6 +511,64 @@ namespace TEN::Renderer
 
 		for (auto& pane : room.MirrorPanes)
 			pane.RoomNumber = roomNumber;
+	}
+
+	void Renderer::UpdateStaticGuests(const StaticMesh& nativeStatic)
+	{
+		int index = int(&nativeStatic - g_Level.Rooms[nativeStatic.RoomNumber].mesh.data());
+
+		// Renderer data may be not prepared yet.
+		if (nativeStatic.RoomNumber < _rooms.size() && index < _rooms[nativeStatic.RoomNumber].Statics.size())
+			UpdateStaticGuests(_rooms[nativeStatic.RoomNumber].Statics[index]);
+	}
+
+	// Find rooms which static reaches into through portals, so that it is drawn if only they are visible.
+	void Renderer::UpdateStaticGuests(RendererStatic& rendererStatic)
+	{
+		constexpr int MAX_DEPTH = 2;
+
+		for (int roomNumber : rendererStatic.GuestRooms)
+		{
+			auto& guests = _rooms[roomNumber].Guests;
+			guests.erase(std::remove(guests.begin(), guests.end(), &rendererStatic), guests.end());
+		}
+		rendererStatic.GuestRooms.clear();
+
+		// Portals of inactive flipped room lead to active rooms, but its statics must not be drawn.
+		// Active() can't be asked, because flip status is changed only after all rooms are flipped.
+		const auto& nativeRoom = g_Level.Rooms[rendererStatic.RoomNumber];
+		if (nativeRoom.flipNumber != NO_VALUE && nativeRoom.flippedRoom == NO_VALUE)
+			return;
+
+		// Static which only touches a portal doesn't reach through it.
+		auto box = nativeRoom.mesh[rendererStatic.IndexInRoom].GetVisibilityObb();
+		box.Extents.x = std::max(box.Extents.x - 1.0f, 0.0f);
+		box.Extents.y = std::max(box.Extents.y - 1.0f, 0.0f);
+		box.Extents.z = std::max(box.Extents.z - 1.0f, 0.0f);
+
+		auto roomNumbers = std::vector<int>{ rendererStatic.RoomNumber };
+		int first = 0;
+		for (int depth = 0; depth < MAX_DEPTH; depth++)
+		{
+			int last = (int)roomNumbers.size();
+			for (; first < last; first++)
+			{
+				for (const auto& door : _rooms[roomNumbers[first]].Doors)
+				{
+					const auto& vertices = door.AbsoluteVertices;
+
+					if (!TEN::Utils::Contains(roomNumbers, (int)door.RoomNumber) && box.Intersects(door.Aabb) &&
+						(box.Intersects(vertices[0], vertices[1], vertices[2]) || box.Intersects(vertices[0], vertices[2], vertices[3])))
+					{
+						roomNumbers.push_back(door.RoomNumber);
+					}
+				}
+			}
+		}
+
+		rendererStatic.GuestRooms.assign(roomNumbers.begin() + 1, roomNumbers.end());
+		for (int roomNumber : rendererStatic.GuestRooms)
+			_rooms[roomNumber].Guests.push_back(&rendererStatic);
 	}
 
 	RendererObject& Renderer::GetRendererObject(GAME_OBJECT_ID id)

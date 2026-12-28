@@ -29,7 +29,7 @@ TombEngine releases are located in this repository (alongside with Tomb Editor):
 * Fixed line of sight and shots going through sloped or stepped ground where a floor or ceiling portal spans several sectors.
 * Fixed flickering of faces close to each other, but far from the camera or from the origin of the level. Depth is now reversed: 1 at the near plane, 0 at the far plane.
 * Fixed doors disappearing if their doorway is out of view, and items being drawn twice if they are listed in two rooms.
-* Fixed moveables disappearing in most cases if they reach through a portal, but their own room is out of view.
+* Fixed moveables and statics disappearing in most cases if they reach through a portal, but their own room is out of view.
 * Fixed player being turned away from doors, switches and other fixed objects by a nearby wall while stepping to them.
 * Player no longer walks on the spot for 3 seconds if the way to a fixed object is blocked.
 * Statics whose mesh appears once in the view are drawn together. In debug mode, F8 toggles this.

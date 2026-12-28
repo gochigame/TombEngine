@@ -53,6 +53,9 @@ namespace TEN::Renderer
 			}
 		}
 
+		if (!onlyRooms)
+			_itemCollectionNumber++;
+
 		GetVisibleRooms(NO_VALUE, renderView.Camera.RoomNumber, viewPort, false, 0, onlyRooms, renderView);
 
 		// Rooms seen directly, not only through portals of camera's room (panes in one plane).
@@ -78,12 +81,18 @@ namespace TEN::Renderer
 		// Collect items after all rooms, because room which item is drawn in depends on every visited room.
 		if (!onlyRooms)
 		{
-			_itemCollectionNumber++;
 			_visitedDoorsRoomNumber = NO_VALUE;
 
 			// All lists are needed: after flip, no portal may lead from item's room to room listing it.
 			for (int i = 0; i < g_Level.Rooms.size(); i++)
 				CollectItems(i, renderView);
+
+			// Statics of unvisited rooms may reach into visited ones.
+			for (auto* room : renderView.RoomsToDraw)
+			{
+				for (auto* guest : room->Guests)
+					CollectStatic(*guest, renderView);
+			}
 		}
 
 		// Collect fog bulbs.
@@ -695,68 +704,76 @@ namespace TEN::Renderer
 		if (nativeRoom.mesh.empty())
 			return;
 
-		bool isRoomReflected = IsRoomReflected(renderView, roomNumber);
+		for (auto& rendererStatic : rendererRoom.Statics)
+			CollectStatic(rendererStatic, renderView);
+	}
 
-		for (int i = 0; i < rendererRoom.Statics.size(); i++)
+	void Renderer::CollectStatic(RendererStatic& rendererStatic, RenderView& renderView)
+	{
+		// Static may be guest of several rooms, but must be drawn once.
+		if (rendererStatic.CollectionNumber == _itemCollectionNumber)
+			return;
+
+		rendererStatic.CollectionNumber = _itemCollectionNumber;
+
+		auto& rendererRoom = _rooms[rendererStatic.RoomNumber];
+		auto& nativeStatic = g_Level.Rooms[rendererStatic.RoomNumber].mesh[rendererStatic.IndexInRoom];
+		bool isRoomReflected = IsRoomReflected(renderView, rendererStatic.RoomNumber);
+
+		if (nativeStatic.Dirty || _invalidateCache)
 		{
-			auto& rendererStatic = rendererRoom.Statics[i];
-			auto& nativeStatic = nativeRoom.mesh[i];
+			rendererStatic.ObjectNumber = nativeStatic.Slot;
+			rendererStatic.Color = nativeStatic.Color;
+			rendererStatic.OriginalSphere = Statics[rendererStatic.ObjectNumber].visibilityBox.ToLocalBoundingSphere();
+			rendererStatic.Pose = nativeStatic.Pose;
+			rendererStatic.Update(GetInterpolationFactor());
 
-			if (nativeStatic.Dirty || _invalidateCache)
-			{
-				rendererStatic.ObjectNumber = nativeStatic.Slot;
-				rendererStatic.Color = nativeStatic.Color;
-				rendererStatic.OriginalSphere = Statics[rendererStatic.ObjectNumber].visibilityBox.ToLocalBoundingSphere();
-				rendererStatic.Pose = nativeStatic.Pose;
-				rendererStatic.Update(GetInterpolationFactor());
-
-				nativeStatic.Dirty = (rendererStatic.PrevPose != rendererStatic.Pose);
-			}
-
-			if (!(nativeStatic.Flags & StaticMeshFlags::SM_VISIBLE))
-				continue;
-
-			if (nativeStatic.Color.w < EPSILON)
-				continue;
-
-			if (!_staticObjects[Statics.GetIndex(rendererStatic.ObjectNumber)].has_value())
-				continue;
-
-			const auto& rendererObj = GetStaticRendererObject(rendererStatic.ObjectNumber);
-			if (rendererObj.ObjectMeshes.empty())
-				continue;
-
-			if (!isRoomReflected && !renderView.Camera.Frustum.SphereInFrustum(rendererStatic.Sphere.Center, rendererStatic.Sphere.Radius))
-				continue;
-
-			// Collect lights.
-			auto& lights = rendererStatic.LightsToDraw;
-			lights.clear();
-			if (rendererObj.ObjectMeshes.front()->LightMode != LightMode::Static)
-			{
-				if (rendererStatic.CacheLights || _invalidateCache)
-				{
-					// Collect all lights and return cached light for next frames.
-					auto cachedRoomLights = std::vector<RendererLightNode>{};
-					CollectLights(rendererStatic.Pose.Position.ToVector3(), ITEM_LIGHT_COLLECTION_RADIUS, rendererRoom.RoomNumber, NO_VALUE, false, false, &cachedRoomLights, &lights);
-					rendererStatic.CacheLights = false;
-					rendererStatic.CachedRoomLights = cachedRoomLights;
-				}
-				else
-				{
-					// Collect only dynamic lights and use cached lights from rooms.
-					CollectLights(rendererStatic.Pose.Position.ToVector3(), ITEM_LIGHT_COLLECTION_RADIUS, rendererRoom.RoomNumber, NO_VALUE, false, true, &rendererStatic.CachedRoomLights, &lights);
-				}
-			}
-			rendererRoom.StaticsToDraw.push_back(&rendererStatic);
-
-			if (renderView.SortedStaticsToDraw.find(rendererStatic.ObjectNumber) == renderView.SortedStaticsToDraw.end())
-			{
-				auto rendererStatics = std::vector<RendererStatic*>{};
-				renderView.SortedStaticsToDraw.insert(std::pair<int, std::vector<RendererStatic*>>(rendererStatic.ObjectNumber, std::vector<RendererStatic*>()));
-			}
-			renderView.SortedStaticsToDraw[rendererStatic.ObjectNumber].push_back(&rendererStatic);
+			nativeStatic.Dirty = (rendererStatic.PrevPose != rendererStatic.Pose);
 		}
+
+		if (!(nativeStatic.Flags & StaticMeshFlags::SM_VISIBLE))
+			return;
+
+		if (nativeStatic.Color.w < EPSILON)
+			return;
+
+		if (!_staticObjects[Statics.GetIndex(rendererStatic.ObjectNumber)].has_value())
+			return;
+
+		const auto& rendererObj = GetStaticRendererObject(rendererStatic.ObjectNumber);
+		if (rendererObj.ObjectMeshes.empty())
+			return;
+
+		if (!isRoomReflected && !renderView.Camera.Frustum.SphereInFrustum(rendererStatic.Sphere.Center, rendererStatic.Sphere.Radius))
+			return;
+
+		// Collect lights.
+		auto& lights = rendererStatic.LightsToDraw;
+		lights.clear();
+		if (rendererObj.ObjectMeshes.front()->LightMode != LightMode::Static)
+		{
+			if (rendererStatic.CacheLights || _invalidateCache)
+			{
+				// Collect all lights and return cached light for next frames.
+				auto cachedRoomLights = std::vector<RendererLightNode>{};
+				CollectLights(rendererStatic.Pose.Position.ToVector3(), ITEM_LIGHT_COLLECTION_RADIUS, rendererRoom.RoomNumber, NO_VALUE, false, false, &cachedRoomLights, &lights);
+				rendererStatic.CacheLights = false;
+				rendererStatic.CachedRoomLights = cachedRoomLights;
+			}
+			else
+			{
+				// Collect only dynamic lights and use cached lights from rooms.
+				CollectLights(rendererStatic.Pose.Position.ToVector3(), ITEM_LIGHT_COLLECTION_RADIUS, rendererRoom.RoomNumber, NO_VALUE, false, true, &rendererStatic.CachedRoomLights, &lights);
+			}
+		}
+		rendererRoom.StaticsToDraw.push_back(&rendererStatic);
+
+		if (renderView.SortedStaticsToDraw.find(rendererStatic.ObjectNumber) == renderView.SortedStaticsToDraw.end())
+		{
+			auto rendererStatics = std::vector<RendererStatic*>{};
+			renderView.SortedStaticsToDraw.insert(std::pair<int, std::vector<RendererStatic*>>(rendererStatic.ObjectNumber, std::vector<RendererStatic*>()));
+		}
+		renderView.SortedStaticsToDraw[rendererStatic.ObjectNumber].push_back(&rendererStatic);
 	}
 
 	void Renderer::CollectLights(const Vector3& pos, float radius, int roomNumber, int prevRoomNumber, bool prioritizeShadowLight, bool useCachedRoomLights, std::vector<RendererLightNode>* roomsLights, std::vector<RendererLight*>* outputLights)
