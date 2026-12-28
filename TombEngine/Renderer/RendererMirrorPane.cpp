@@ -13,7 +13,7 @@ namespace TEN::Renderer
 {
 	constexpr auto PANE_COUNT_MAX	   = 4;	   // Panes drawn in one frame. The largest on the screen win.
 	constexpr auto PANE_PLANE_DISTANCE = 1.0f; // Distance of a face's corners from the mirror's plane.
-	constexpr auto PANE_CUT_DISTANCE   = 0.5f; // Distance before the plane from which on things are in the picture.
+	constexpr auto PANE_CUT_DISTANCE   = 0.5f; // Distance before the face at which the picture is reflected and cut.
 
 	// Gets rectangle of what is seen of pane before near plane. If nothing is, left is greater than right.
 	static Vector4 GetPaneScreenRect(const RendererMirrorPane& pane, const RenderViewCamera& camera)
@@ -68,8 +68,10 @@ namespace TEN::Renderer
 			auto pane = RendererMirrorPane{};
 			pane.RoomNumber = mirror.RoomNumber;
 
-			// The picture is shown in the face itself, so that one doesn't look past the reflected frame at the pane's edge.
+			// Leave out what lies in the face's plane, e.g. a wall of the room behind it. Reflect in the plane of the cut, not in
+			// the face, or one looks through the gap between a frame and its reflection.
 			pane.Plane = mirror.Plane;
+			pane.Plane.w -= PANE_CUT_DISTANCE;
 
 			for (const auto& bucket : room.buckets)
 			{
@@ -212,9 +214,8 @@ namespace TEN::Renderer
 		DrawHorizonAndSky(depthTarget, mirrorView);
 
 		// Move near plane into pane's plane. Otherwise what stands between camera and pane would hide the reflection.
-		// Leave out what lies in the plane too, e.g. a wall of the room behind it.
 		auto clip = Vector4::Transform(
-			Vector4(pane.Plane.x, pane.Plane.y, pane.Plane.z, pane.Plane.w - PANE_CUT_DISTANCE), camera.View.Invert().Transpose());
+			Vector4(pane.Plane.x, pane.Plane.y, pane.Plane.z, pane.Plane.w), camera.View.Invert().Transpose());
 		auto corner = Vector4::Transform(
 			Vector4((clip.x < 0.0f) ? -1.0f : 1.0f, (clip.y < 0.0f) ? -1.0f : 1.0f, 1.0f, 1.0f), camera.Projection.Invert());
 		clip *= -corner.z / corner.Dot(clip);
