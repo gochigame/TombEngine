@@ -126,7 +126,7 @@ float3 DoShadow(float3 worldPos, float3 normal, float3 lighting, float bias)
             {
                 for (float x = -SHADOW_BLUR; x <= SHADOW_BLUR; x += 1.0)
                 {
-                    sum += ShadowMap.SampleCmpLevelZero(ShadowMapSampler, float3(lightClipSpace.xy + TexOffset(x, y), i), lightClipSpace.z);
+                    sum += ShadowMap.SampleCmpLevelZero(ShadowMapSampler, float3(lightClipSpace.xy + TexOffset(x, y), i), 1.0f - lightClipSpace.z);
                     samples += 1.0;
                 }
             }

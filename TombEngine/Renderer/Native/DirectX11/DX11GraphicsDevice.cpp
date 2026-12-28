@@ -637,6 +637,7 @@ namespace TEN::Renderer::Native::DirectX11
 		throwIfFailed(_device->CreateDepthStencilState(&depthStateDesc, _depthWriteState.GetAddressOf()));
 		depthStateDesc.DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ZERO;
 		throwIfFailed(_device->CreateDepthStencilState(&depthStateDesc, _depthReadState.GetAddressOf()));
+		SetDepthState(DepthState::Write);
 
 		D3D11_BLEND_DESC blendStateDesc{};
 		blendStateDesc.AlphaToCoverageEnable = false;
@@ -736,7 +737,7 @@ namespace TEN::Renderer::Native::DirectX11
 		shadowSamplerDesc.AddressU = D3D11_TEXTURE_ADDRESS_CLAMP;
 		shadowSamplerDesc.AddressV = D3D11_TEXTURE_ADDRESS_CLAMP;
 		shadowSamplerDesc.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
-		shadowSamplerDesc.ComparisonFunc = D3D11_COMPARISON_GREATER_EQUAL;
+		shadowSamplerDesc.ComparisonFunc = D3D11_COMPARISON_LESS_EQUAL;
 		shadowSamplerDesc.Filter = D3D11_FILTER_COMPARISON_MIN_MAG_LINEAR_MIP_POINT;
 		throwIfFailed(_device->CreateSamplerState(&shadowSamplerDesc, _shadowSampler.GetAddressOf()));
 		_shadowSampler->SetPrivateData(WKPDID_D3DDebugObjectName, sizeof("ShadowSampler") - 1, "ShadowSampler");
@@ -926,7 +927,7 @@ namespace TEN::Renderer::Native::DirectX11
 		ID3D11RenderTargetView* nullViews[] = { nullptr };
 		_context->OMSetRenderTargets(0, nullViews, NULL);
 		_context->Flush();
-		_context->ClearState();
+		ClearState();
 
 		IDXGIOutput* output;
 		throwIfFailed(_swapChain->GetContainingOutput(&output));
@@ -1139,6 +1140,9 @@ namespace TEN::Renderer::Native::DirectX11
 	void DX11GraphicsDevice::ClearState()
 	{
 		_context->ClearState();
+
+		// Direct3D's own default draws what is less, but depth is reversed.
+		SetDepthState(DepthState::Write);
 	}
 
 	std::unique_ptr<ISpriteFont> DX11GraphicsDevice::InitializeSpriteFont(std::string fontPath)
