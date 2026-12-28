@@ -12,7 +12,7 @@ Texture2D ReflectionTexture : register(t0);
 struct PixelShaderInput
 {
 	float4 Position : SV_POSITION;
-	float Strength : TEXCOORD0;
+	nointerpolation float Strength : TEXCOORD0; // Interpolated, a mirror's 1 comes out below 1 in places.
 };
 
 PixelShaderInput VS(VertexShaderInput input)
