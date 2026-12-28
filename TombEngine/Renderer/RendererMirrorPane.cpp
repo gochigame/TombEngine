@@ -249,7 +249,7 @@ namespace TEN::Renderer
 			const auto& vertices = _mirrorPanesToDraw[i]->Vertices;
 
 			SetBlendMode(BlendMode::Opaque);
-			SetCullMode(CullMode::None);
+			SetCullMode(CullMode::NoneNearer); // Picture lies in the face it is drawn over.
 			_shaders.Bind(Shader::MirrorPane);
 			_graphicsDevice->SetPrimitiveType(PrimitiveType::TriangleList);
 			_graphicsDevice->SetInputLayout(_vertexInputLayout.get());
