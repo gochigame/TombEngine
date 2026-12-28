@@ -16,7 +16,7 @@ namespace TEN::Renderer
 {
 	constexpr auto PICTURE_COUNT_MAX   = 4;	   // Pictures drawn in one frame. Those not behind shut doors win, then the strongest, then the largest.
 	constexpr auto PANE_PLANE_DISTANCE = 1.0f; // Distance of a face's corners from the mirror's plane.
-	constexpr auto PANE_CUT_DISTANCE   = 0.5f; // Distance before the plane from which on things are in the picture.
+	constexpr auto PANE_CUT_DISTANCE   = 0.5f; // Distance before the face at which the picture is reflected and cut.
 	constexpr auto PANE_STRENGTH_NAME  = "MirrorStrength";
 
 	static float GetMaterialMirrorStrength(int materialIndex)
@@ -82,7 +82,11 @@ namespace TEN::Renderer
 				auto pane = RendererMirrorPane{};
 				pane.RoomNumber = mirror.RoomNumber;
 				pane.MaterialIndex = bucket.materialIndex;
+
+				// Leave out what lies in the face's plane, e.g. a wall of the room behind it or the ceiling of a room below. Reflect
+				// in the plane of the cut, not in the face, or one looks through the gap between a frame and its reflection.
 				pane.Plane = mirror.Plane;
+				pane.Plane.w -= PANE_CUT_DISTANCE;
 
 				for (const auto& poly : bucket.polygons)
 				{
@@ -325,9 +329,8 @@ namespace TEN::Renderer
 		DrawHorizonAndSky(depthTarget, mirrorView);
 
 		// Move near plane into pane's plane. Otherwise what stands between camera and pane would hide the reflection.
-		// Leave out what lies in the plane too, e.g. the ceiling of a room below a floor.
 		auto clip = Vector4::Transform(
-			Vector4(pane.Plane.x, pane.Plane.y, pane.Plane.z, pane.Plane.w - PANE_CUT_DISTANCE), camera.View.Invert().Transpose());
+			Vector4(pane.Plane.x, pane.Plane.y, pane.Plane.z, pane.Plane.w), camera.View.Invert().Transpose());
 		auto corner = Vector4::Transform(
 			Vector4((clip.x < 0.0f) ? -1.0f : 1.0f, (clip.y < 0.0f) ? -1.0f : 1.0f, 1.0f, 1.0f), camera.Projection.Invert());
 		clip *= -corner.z / corner.Dot(clip);
