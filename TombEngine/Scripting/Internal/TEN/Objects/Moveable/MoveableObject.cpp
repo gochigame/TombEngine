@@ -1083,9 +1083,10 @@ void Moveable::SetRoomNumber(int roomNumber)
 	{
 		ItemNewRoom(_moveableID, roomNumber);
 
-		// HACK: Must manually force new Location.RoomNumber for player, otherwise camera doesn't update properly.
+		// HACK: Must manually force new Location for player, otherwise camera doesn't update properly
+		// and floor is searched from the previous height, i.e. player may fall through a bridge.
 		if (_moveable->IsLara())
-			_moveable->Location.RoomNumber = roomNumber;
+			_moveable->Location = RoomVector(roomNumber, _moveable->Pose.Position.y);
 	}
 }
 
