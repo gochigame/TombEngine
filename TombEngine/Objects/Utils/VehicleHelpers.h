@@ -34,6 +34,7 @@ namespace TEN::Entities::Vehicles
 	int				 GetVehicleWaterHeight(ItemInfo* vehicleItem, int forward, int right, bool clamp, Vector3i* pos);
 
 	void DoVehicleCollision(ItemInfo* vehicleItem, int radius);
+	void DoVehicleStaticCollision(ItemInfo* vehicleItem, const Pose& prevPose, int front, int side);
 	int  DoVehicleWaterMovement(ItemInfo* vehicleItem, ItemInfo* laraItem, int currentVelocity, int radius, short* turnRate, const Vector3& wakeOffset);
 	void DoVehicleFlareDiscard(ItemInfo* laraItem);
 

@@ -33,6 +33,7 @@ TombEngine releases are located in this repository (alongside with Tomb Editor):
 * Fixed player being turned away from doors, switches and other fixed objects by a nearby wall while stepping to them.
 * Player no longer walks on the spot for 3 seconds if the way to a fixed object is blocked.
 * Statics whose mesh appears once in the view are drawn together. In debug mode, F8 toggles this.
+* Fixed quad bike reaching over railings and other statics with its nose, tipping over the edge behind them and getting stuck there.
 * Fixed buffer overflows with long item names and custom format strings in inventory and savegame menus.
 
 ### Lua API Changes

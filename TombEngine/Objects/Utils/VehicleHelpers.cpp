@@ -1,7 +1,9 @@
 #include "framework.h"
 #include "Objects/Utils/VehicleHelpers.h"
 
+#include "Game/Animation/Animation.h"
 #include "Game/collision/collide_item.h"
+#include "Game/collision/collide_room.h"
 #include "Game/collision/Point.h"
 #include "Game/collision/sphere.h"
 #include "Game/effects/simple_particle.h"
@@ -13,6 +15,8 @@
 #include "Game/Lara/lara_helpers.h"
 #include "Game/Lara/lara_struct.h"
 #include "Game/room.h"
+#include "Game/Setup.h"
+#include "Game/StaticMesh.h"
 #include "Math/Random.h"
 #include "Scripting/Include/ScriptInterfaceGame.h"
 #include "Scripting/Internal/TEN/Properties/PropertyHandler.h"
@@ -21,6 +25,7 @@
 #include "Sound/sound.h"
 #include "Specific/Input/Input.h"
 
+using namespace TEN::Animation;
 using namespace TEN::Collision::Point;
 using namespace TEN::Collision::Sphere;
 using namespace TEN::Effects::Splash;
@@ -239,6 +244,122 @@ namespace TEN::Entities::Vehicles
 		coll.Setup.EnableObjectPush = true;
 
 		DoObjectCollision(vehicleItem, &coll);
+	}
+
+	// Returns how deep the vehicle's rectangle reaches into the static it is deepest in (0 if none), and the shift out of that one.
+	static float GetVehicleStaticOverlap(const ItemInfo& vehicleItem, const Pose& pose, int front, int side, Vector2& shift)
+	{
+		constexpr auto TOLERANCE = 1.0f; // Positions are integers.
+
+		auto getAxes = [](short angle)
+		{
+			float sinY = phd_sin(angle);
+			float cosY = phd_cos(angle);
+			return std::array<Vector2, 2>{ Vector2(cosY, -sinY), Vector2(sinY, cosY) };
+		};
+
+		const auto& vehicleBounds = GetFrame(vehicleItem).BoundingBox;
+		auto vehicleAxes = getAxes(pose.Orientation.y);
+
+		float deepest = 0.0f;
+		for (int roomNumber : g_Level.Rooms[vehicleItem.RoomNumber].NeighborRoomNumbers)
+		{
+			const auto& room = g_Level.Rooms[roomNumber];
+			if (!room.Active())
+				continue;
+
+			for (const auto& staticObj : room.mesh)
+			{
+				if (!(staticObj.Flags & StaticMeshFlags::SM_VISIBLE) || !(staticObj.Flags & StaticMeshFlags::SM_COLLISION))
+					continue;
+
+				// Shatterable statics must not stop the vehicle before DoVehicleCollision() shatters them.
+				if (Statics[staticObj.Slot].shatterType != ShatterType::None)
+					continue;
+
+				if (Vector3i::Distance(staticObj.Pose.Position, pose.Position) >= COLLISION_CHECK_DISTANCE)
+					continue;
+
+				const auto& bounds = GetBoundsAccurate(staticObj, false);
+				if (bounds.GetExtents() == Vector3::Zero)
+					continue;
+
+				if ((staticObj.Pose.Position.y + bounds.Y2) <= (pose.Position.y + vehicleBounds.Y1) ||
+					(staticObj.Pose.Position.y + bounds.Y1) >= (pose.Position.y + vehicleBounds.Y2))
+				{
+					continue;
+				}
+
+				// Test the axes of both rectangles. The shortest way out is along the one with the least overlap.
+				auto staticAxes = getAxes(staticObj.Pose.Orientation.y);
+				auto extents = Vector2(bounds.X2 - bounds.X1, bounds.Z2 - bounds.Z1) / 2;
+				auto offset =
+					Vector2(pose.Position.x - staticObj.Pose.Position.x, pose.Position.z - staticObj.Pose.Position.z) -
+					(staticAxes[0] * ((bounds.X1 + bounds.X2) / 2.0f)) - (staticAxes[1] * ((bounds.Z1 + bounds.Z2) / 2.0f));
+
+				float overlap = FLT_MAX;
+				auto way = Vector2::Zero;
+				for (const auto& axis : { vehicleAxes[0], vehicleAxes[1], staticAxes[0], staticAxes[1] })
+				{
+					float reach =
+						(side * abs(vehicleAxes[0].Dot(axis))) + (front * abs(vehicleAxes[1].Dot(axis))) +
+						(extents.x * abs(staticAxes[0].Dot(axis))) + (extents.y * abs(staticAxes[1].Dot(axis)));
+					float distance = offset.Dot(axis);
+
+					if ((reach - abs(distance)) < overlap)
+					{
+						overlap = reach - abs(distance);
+						way = (distance < 0.0f) ? -axis : axis;
+					}
+				}
+
+				if (overlap > TOLERANCE && overlap > deepest)
+				{
+					deepest = overlap;
+					shift = way * (overlap + TOLERANCE);
+				}
+			}
+		}
+
+		return deepest;
+	}
+
+	// Keeps the whole rectangle of a vehicle out of statics, as opposed to DoVehicleCollision() which only tests a radius around its center.
+	// prevPose is the pose before the vehicle moved and turned.
+	void DoVehicleStaticCollision(ItemInfo* vehicleItem, const Pose& prevPose, int front, int side)
+	{
+		constexpr auto SHIFT_COUNT_MAX = 8;
+
+		auto shift = Vector2::Zero;
+		auto pose = vehicleItem->Pose;
+		float movedOverlap = GetVehicleStaticOverlap(*vehicleItem, pose, front, side, shift);
+		if (movedOverlap == 0.0f)
+			return;
+
+		float overlap = movedOverlap;
+		for (int i = 0; i < SHIFT_COUNT_MAX && overlap != 0.0f; i++)
+		{
+			pose.Position.x += (int)round(shift.x);
+			pose.Position.z += (int)round(shift.y);
+			overlap = GetVehicleStaticOverlap(*vehicleItem, pose, front, side, shift);
+		}
+
+		// Accept the shift only if it leads neither into a wall nor over an edge.
+		int floorHeight = GetPointCollision(*vehicleItem).GetFloorHeight();
+		int shiftedFloorHeight = GetPointCollision(pose.Position, vehicleItem->RoomNumber).GetFloorHeight();
+		if (overlap == 0.0f && abs(shiftedFloorHeight - floorHeight) <= CLICK(1))
+		{
+			vehicleItem->Pose = pose;
+			return;
+		}
+
+		// No place beside the statics; take the move back, unless it led out of them.
+		if (movedOverlap > GetVehicleStaticOverlap(*vehicleItem, prevPose, front, side, shift))
+		{
+			vehicleItem->Pose.Position.x = prevPose.Position.x;
+			vehicleItem->Pose.Position.z = prevPose.Position.z;
+			vehicleItem->Pose.Orientation.y = prevPose.Orientation.y;
+		}
 	}
 
 	int DoVehicleWaterMovement(ItemInfo* vehicleItem, ItemInfo* laraItem, int currentVelocity, int radius, short* turnRate, const Vector3& wakeOffset)

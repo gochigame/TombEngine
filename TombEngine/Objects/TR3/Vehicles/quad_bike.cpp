@@ -483,6 +483,8 @@ namespace TEN::Entities::Vehicles
 
 		quadBike->NoDismount = false;
 
+		auto prevPose = quadBikeItem->Pose;
+
 		Vector3i oldFrontLeft, oldFrontRight, oldBottomLeft, oldBottomRight;
 		int holdFrontLeft = GetVehicleHeight(quadBikeItem, QBIKE_FRONT, -QBIKE_SIDE, true, &oldFrontLeft);
 		int holdFrontRight = GetVehicleHeight(quadBikeItem, QBIKE_FRONT, QBIKE_SIDE, true, &oldFrontRight);
@@ -503,6 +505,18 @@ namespace TEN::Entities::Vehicles
 		old.x = quadBikeItem->Pose.Position.x;
 		old.y = quadBikeItem->Pose.Position.y;
 		old.z = quadBikeItem->Pose.Position.z;
+
+		// If the nose hangs over an edge while the center stands on the ground, that ground is no wall for the nose when it comes back.
+		auto getWallHeight = [&](const Vector3i& corner, int floorHeight)
+		{
+			bool isHanging = floorHeight > (corner.y + CLICK(1)) && old.y > (quadBikeItem->Floor - CLICK(1));
+			return ((isHanging ? std::min(corner.y, old.y) : corner.y) - CLICK(1));
+		};
+
+		int wallHeightFrontLeft = getWallHeight(oldFrontLeft, holdFrontLeft);
+		int wallHeightFrontRight = getWallHeight(oldFrontRight, holdFrontRight);
+		int wallHeightMiddleLeft = getWallHeight(mtlOld, hmtl_old);
+		int wallHeightMiddleRight = getWallHeight(mtrOld, hmtr_old);
 
 		if (quadBikeItem->Pose.Position.y > (quadBikeItem->Floor - CLICK(1)))
 		{
@@ -578,19 +592,22 @@ namespace TEN::Entities::Vehicles
 		moved.z = quadBikeItem->Pose.Position.z;
 
 		if (!(quadBikeItem->Flags & IFLAG_INVISIBLE))
+		{
 			DoVehicleCollision(quadBikeItem, QBIKE_RADIUS);
+			DoVehicleStaticCollision(quadBikeItem, prevPose, QBIKE_FRONT, QBIKE_SIDE);
+		}
 
 		short rot = 0;
 		short rotAdd = 0;
 
 		Vector3i fl;
 		int heightFrontLeft = GetVehicleHeight(quadBikeItem, QBIKE_FRONT, -QBIKE_SIDE, false, &fl);
-		if (heightFrontLeft < (oldFrontLeft.y - CLICK(1)))
+		if (heightFrontLeft < wallHeightFrontLeft)
 			rot = DoQuadShift(quadBikeItem, &fl, &oldFrontLeft);
 
 		Vector3i mtl;
 		int hmtl = GetVehicleHeight(quadBikeItem, QBIKE_FRONT / 2, -QBIKE_SIDE, false, &mtl);
-		if (hmtl < (mtlOld.y - CLICK(1)))
+		if (hmtl < wallHeightMiddleLeft)
 			DoQuadShift(quadBikeItem, &mtl, &mtlOld);
 
 		Vector3i mml;
@@ -614,7 +631,7 @@ namespace TEN::Entities::Vehicles
 
 		Vector3i fr;
 		int heightFrontRight = GetVehicleHeight(quadBikeItem, QBIKE_FRONT, QBIKE_SIDE, false, &fr);
-		if (heightFrontRight < (oldFrontRight.y - CLICK(1)))
+		if (heightFrontRight < wallHeightFrontRight)
 		{
 			rotAdd = DoQuadShift(quadBikeItem, &fr, &oldFrontRight);
 			if ((rotAdd > 0 && rot >= 0) || (rotAdd < 0 && rot <= 0))
@@ -623,7 +640,7 @@ namespace TEN::Entities::Vehicles
 
 		Vector3i mtr;
 		int hmtr = GetVehicleHeight(quadBikeItem, QBIKE_FRONT / 2, QBIKE_SIDE, false, &mtr);
-		if (hmtr < (mtrOld.y - CLICK(1)))
+		if (hmtr < wallHeightMiddleRight)
 			DoQuadShift(quadBikeItem, &mtr, &mtrOld);
 
 		Vector3i mmr;
