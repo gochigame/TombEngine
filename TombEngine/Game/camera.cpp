@@ -1504,7 +1504,7 @@ bool CheckStaticCollideCamera(StaticMesh* mesh)
 	if (!isCloseEnough)
 		return false;
 
-	if (!(mesh->Flags & StaticMeshFlags::SM_VISIBLE))
+	if (!(mesh->Flags & StaticMeshFlags::SM_VISIBLE) || (mesh->Flags & StaticMeshFlags::SM_NO_CAMERA_COLLISION))
 		return false;
 
 	const auto& bounds = GetBoundsAccurate(*mesh, false);

@@ -38,6 +38,7 @@ TombEngine releases are located in this repository (alongside with Tomb Editor):
 
 ### Lua API Changes
 
+* Added `Static:GetCameraCollidable` and `Static:SetCameraCollidable`: whether the camera is kept out of a static, independent of the player's collision. In level files it is bit 3 of the static's flags (set: the camera passes).
 * Using an object of an unloaded level, or an invalid index in `Moveable:GetItemFlags`, `Moveable:SetItemFlags`, `Moveable:SetObjectID`, `Flow.GetLevel`, `Flow.FlipMap`, `Objects.GetRoomByNumber` and audio track functions, is now reported instead of accessing invalid memory.
 
 ## [Version 2.0.2]

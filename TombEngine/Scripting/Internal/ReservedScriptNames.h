@@ -663,6 +663,7 @@ constexpr char ScriptReserved_StaticGetRotation[]	= "GetRotation";
 constexpr char ScriptReserved_StaticGetScale[]		= "GetScale";
 constexpr char ScriptReserved_StaticGetSolid[]		= "GetSolid";
 constexpr char ScriptReserved_StaticGetCollidable[]	= "GetCollidable";
+constexpr char ScriptReserved_StaticGetCameraCollidable[] = "GetCameraCollidable";
 constexpr char ScriptReserved_StaticSetColor[]		= "SetColor";
 constexpr char ScriptReserved_StaticSetHP[]			= "SetHP";
 constexpr char ScriptReserved_StaticSetName[]		= "SetName";
@@ -672,6 +673,7 @@ constexpr char ScriptReserved_StaticSetRotation[]	= "SetRotation";
 constexpr char ScriptReserved_StaticSetScale[]		= "SetScale";
 constexpr char ScriptReserved_StaticSetSolid[]		= "SetSolid";
 constexpr char ScriptReserved_StaticSetCollidable[]	= "SetCollidable";
+constexpr char ScriptReserved_StaticSetCameraCollidable[] = "SetCameraCollidable";
 constexpr char ScriptReserved_StaticShatter[]		= "Shatter";
 
 // Properties (shared between Moveable, Static, and Material)

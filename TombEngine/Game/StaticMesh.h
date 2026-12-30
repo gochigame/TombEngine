@@ -16,7 +16,8 @@ enum GAME_OBJECT_ID : short;
 	{
 		SM_VISIBLE	 = 1 << 0,
 		SM_SOLID	 = 1 << 1,
-		SM_COLLISION = 1 << 2
+		SM_COLLISION = 1 << 2,
+		SM_NO_CAMERA_COLLISION = 1 << 3 // Inverse, so that levels without it stay as they were.
 	};
 
 	struct StaticMesh

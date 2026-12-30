@@ -43,6 +43,7 @@ namespace TEN::Scripting
 			ScriptReserved_StaticGetHP, &Static::GetHP,
 			ScriptReserved_StaticGetActive, &Static::GetActiveStatus, // TODO: Deprecate. Rename Lua func to GetActiveStatus.
 			ScriptReserved_StaticGetCollidable, &Static::GetCollidable,
+			ScriptReserved_StaticGetCameraCollidable, &Static::GetCameraCollidable,
 			ScriptReserved_StaticGetSolid, &Static::GetSolidStatus, // TODO: Deprecate. Rename Lua func to GetSolidStatus.
 
 			// Setters
@@ -56,6 +57,7 @@ namespace TEN::Scripting
 			ScriptReserved_StaticSetColor, &Static::SetColor,
 			ScriptReserved_StaticSetHP, &Static::SetHP,
 			ScriptReserved_StaticSetCollidable, &Static::SetCollidable,
+			ScriptReserved_StaticSetCameraCollidable, &Static::SetCameraCollidable,
 			ScriptReserved_StaticSetSolid, &Static::SetSolidStatus, // TODO: Deprecate. Rename Lua func to SetSolidStatus.
 			
 			// Utilities
@@ -144,6 +146,14 @@ namespace TEN::Scripting
 	bool Static::GetCollidable() const
 	{
 		return ((_static->Flags & StaticMeshFlags::SM_COLLISION) != 0);
+	}
+
+	/// Get this static's collision status for the camera. It doesn't depend on the collision status for the player.
+	// @function Static:GetCameraCollidable
+	// @treturn bool Collision status. true if the camera is kept out of the static, false if it passes through.
+	bool Static::GetCameraCollidable() const
+	{
+		return ((_static->Flags & StaticMeshFlags::SM_NO_CAMERA_COLLISION) == 0);
 	}
 
 	/// Get this static's solid collision status.
@@ -260,6 +270,21 @@ namespace TEN::Scripting
 		else
 		{
 			_static->Flags &= ~StaticMeshFlags::SM_COLLISION;
+		}
+	}
+
+	/// Set this static's collision status for the camera. It doesn't depend on the collision status for the player.
+	// @function Static:SetCameraCollidable
+	// @tparam bool collidable New collision status. true if the camera is kept out of the static, false if it passes through.
+	void Static::SetCameraCollidable(bool collidable)
+	{
+		if (collidable)
+		{
+			_static->Flags &= ~StaticMeshFlags::SM_NO_CAMERA_COLLISION;
+		}
+		else
+		{
+			_static->Flags |= StaticMeshFlags::SM_NO_CAMERA_COLLISION;
 		}
 	}
 

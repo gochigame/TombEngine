@@ -47,6 +47,7 @@ namespace TEN::Scripting
 		int			GetHP() const;
 		bool		GetActiveStatus() const;
 		bool		GetCollidable() const;
+		bool		GetCameraCollidable() const;
 		bool		GetSolidStatus() const;
 
 		// Setters
@@ -59,6 +60,7 @@ namespace TEN::Scripting
 		void SetColor(const ScriptColor& color);
 		void SetHP(int hitPoints);
 		void SetCollidable(bool status);
+		void SetCameraCollidable(bool collidable);
 		void SetSolidStatus(bool status);
 
 		// Utilities
