@@ -355,6 +355,7 @@ namespace TEN::Renderer
 
 		std::vector<RendererMirrorPicture>			   _mirrorPicturesToDraw = {}; // In order of render targets.
 		std::vector<std::unique_ptr<IRenderSurface2D>> _mirrorRenderTargets = {};
+		std::optional<RendererRectangle>			   _mirrorScissor		= std::nullopt; // Set while such a picture is drawn.
 
 		// Static batching
 

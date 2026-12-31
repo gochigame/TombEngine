@@ -19,11 +19,23 @@ namespace TEN::Renderer
 	constexpr auto PANE_CUT_DISTANCE   = 0.5f; // Distance before the face at which the picture is reflected and cut.
 	constexpr auto PANE_STRENGTH_NAME  = "MirrorStrength";
 
+	// Farther from the camera (28 m), a pane's faces show only their own picture. All mirrors can be seen from a couple of dozen
+	// meters away at most: farther ones are hidden by the level or only a few pixels large, but cost a search of all rooms.
+	constexpr auto PANE_DISTANCE_MAX = BLOCK(12);
+
 	static float GetMaterialMirrorStrength(int materialIndex)
 	{
 		const auto& material = g_Level.Materials[materialIndex];
 		int index = material.GetPropertyIndex(PANE_STRENGTH_NAME);
 		return ((index == NO_VALUE) ? 1.0f : std::clamp(material.GetProperty(index)->Value.x, 0.0f, 1.0f));
+	}
+
+	// Measured to the pane's nearest point, because polished floors are large.
+	static bool IsPaneNear(const RendererMirrorPane& pane, const Vector3& pos)
+	{
+		auto nearestPoint = Vector3(pos);
+		nearestPoint.Clamp(Vector3(pane.Aabb.Center) - Vector3(pane.Aabb.Extents), Vector3(pane.Aabb.Center) + Vector3(pane.Aabb.Extents));
+		return (Vector3::DistanceSquared(pos, nearestPoint) <= SQUARE(PANE_DISTANCE_MAX));
 	}
 
 	// Gets rectangle of what is seen of pane before near plane. If nothing is, left is greater than right.
@@ -112,6 +124,7 @@ namespace TEN::Renderer
 				if (pane.Vertices.empty())
 					continue;
 
+				BoundingBox::CreateFromPoints(pane.Aabb, pane.Vertices.size(), pane.Vertices.data(), sizeof(Vector3));
 				_rooms[mirror.RoomNumber].MirrorPanes.push_back(pane);
 				hasFace = true;
 			}
@@ -187,7 +200,7 @@ namespace TEN::Renderer
 				if (pane.Strength < 1.0f && (g_Level.Rooms[pane.RoomNumber].flags & ENV_FLAG_WATER))
 					continue;
 
-				if (pane.Plane.DotCoordinate(view.Camera.WorldPosition) <= 0.0f)
+				if (pane.Plane.DotCoordinate(view.Camera.WorldPosition) <= 0.0f || !IsPaneNear(pane, view.Camera.WorldPosition))
 					continue;
 
 				auto rect = GetPaneScreenRect(pane, view.Camera);
@@ -322,7 +335,14 @@ namespace TEN::Renderer
 		_graphicsDevice->ClearRenderTarget2D(target.GetRenderTarget(), Colors::Black);
 		_graphicsDevice->ClearDepthStencil(depthTarget, DepthStencilClearFlags::DepthAndStencil, DEPTH_FAR, 0);
 		_graphicsDevice->SetViewport(mirrorView.Viewport);
-		_graphicsDevice->SetScissor(mirrorView.Viewport);
+
+		// Only the part which the panes show is needed. Clearing ignores it.
+		_mirrorScissor = RendererRectangle(
+			(int)floor((rect.x + 1.0f) * _graphicsDevice->GetScreenWidth() * 0.5f),
+			(int)floor((1.0f - rect.w) * _graphicsDevice->GetScreenHeight() * 0.5f),
+			(int)ceil((rect.z + 1.0f) * _graphicsDevice->GetScreenWidth() * 0.5f),
+			(int)ceil((1.0f - rect.y) * _graphicsDevice->GetScreenHeight() * 0.5f));
+		ResetScissor();
 
 		// Horizon is a small mesh around camera, so draw it before pane's plane cuts the view.
 		UpdateCameraConstantBuffer(mirrorView, false);
@@ -355,6 +375,9 @@ namespace TEN::Renderer
 		SortTransparentFaces(mirrorView);
 		DoRenderPass(RendererPass::Transparent, mirrorView, false);
 		_staticBatchesReady = false;
+
+		_mirrorScissor = std::nullopt;
+		ResetScissor();
 	}
 
 	void Renderer::DrawMirrorPanePictures()

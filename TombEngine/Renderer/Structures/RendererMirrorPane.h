@@ -9,6 +9,7 @@ namespace TEN::Renderer::Structures
 		int					 MaterialIndex = 0;
 		Plane				 Plane		= SimpleMath::Plane(); // Normal points to viewer.
 		std::vector<Vector3> Vertices	= {};				   // 3 for each triangle.
+		BoundingBox			 Aabb		= BoundingBox();
 
 		// Set for every frame.
 		Vector4			  ScreenRect   = Vector4::Zero; // Left, bottom, right, top; -1 to 1.

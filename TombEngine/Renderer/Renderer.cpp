@@ -384,6 +384,12 @@ namespace TEN::Renderer
 
 	void Renderer::ResetScissor()
 	{
+		if (_mirrorScissor.has_value())
+		{
+			_graphicsDevice->SetScissor(*_mirrorScissor);
+			return;
+		}
+
 		RendererRectangle s;
 		s.Left = 0;
 		s.Right = _graphicsDevice->GetScreenWidth();
