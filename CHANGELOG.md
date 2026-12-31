@@ -22,6 +22,8 @@ TombEngine releases are located in this repository (alongside with Tomb Editor):
   * They reflect the room, neighbor rooms, the player, moveables, statics and the sky, but no sprites. Up to 4 are drawn in a frame, and rooms side by side share one if their mirrors lie in the same plane.
   * The material property `MirrorStrength` (0 to 1) sets how strong such faces reflect: 1 or not defined is a mirror, below 1 their texture shows through, as on polished floors (not in water rooms), and 0 is no reflection.
 
+* Added simple forms of distant parts of a level. A room with the tag `far:x0,z0,x1,z1,distance` (in blocks) holds the mesh which is shown instead of all rooms in that area while the camera is farther away than `distance`. One with the tag `far` holds what lies beyond the level.
+
 ### Bug fixes
 
 * Fixed freeze in levels with rings of portals or many branching portals.

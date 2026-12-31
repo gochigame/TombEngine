@@ -627,6 +627,8 @@ namespace TEN::Renderer
 			}
 		}
 
+		InitializeFarBlocks();
+
 		// Portals of all rooms are needed.
 		for (auto& room : _rooms)
 		{

@@ -56,11 +56,19 @@ namespace TEN::Renderer
 		if (!onlyRooms)
 			_itemCollectionNumber++;
 
+		// Views behind mirrors show the same blocks as the camera's.
+		if (&renderView == &_gameCamera)
+			UpdateFarBlocks(Vector3(Camera.pos.x, Camera.pos.y, Camera.pos.z));
+
+		_farViewPort = Vector4(FLT_MAX, FLT_MAX, -FLT_MAX, -FLT_MAX);
+
 		GetVisibleRooms(NO_VALUE, renderView.Camera.RoomNumber, viewPort, false, 0, onlyRooms, renderView);
 
 		// Rooms seen directly, not only through portals of camera's room (panes in one plane).
 		for (int roomNumber : roomNumbers)
 			GetVisibleRooms(NO_VALUE, roomNumber, viewPort, false, 0, onlyRooms, renderView);
+
+		CollectFarBlocks(renderView);
 
 		// HACK: Force adding Lara's room to room list, in case she is in one of camera's neighbor rooms.
 		if (!_rooms[LaraItem->RoomNumber].Visited && Contains(_rooms[renderView.Camera.RoomNumber].Neighbors, (int)LaraItem->RoomNumber))
@@ -285,6 +293,134 @@ namespace TEN::Renderer
 		return true;
 	}
 
+	// Room with tag "far" holds what lies beyond the level, one with "far:x0,z0,x1,z1,distance" (blocks) the simple form of that part of the level.
+	void Renderer::InitializeFarBlocks()
+	{
+		_farBlocks.clear();
+
+		for (int i = 0; i < g_Level.Rooms.size(); i++)
+		{
+			const auto& room = g_Level.Rooms[i];
+
+			_rooms[i].FarBlocks.clear();
+			_rooms[i].IsFar = false;
+
+			for (const auto& tag : room.Tags)
+			{
+				auto block = RendererFarBlock{};
+				block.RoomNumber = i;
+
+				float x0, z0, x1, z1, distance;
+				if (sscanf_s(tag.c_str(), "far:%f,%f,%f,%f,%f", &x0, &z0, &x1, &z1, &distance) == 5)
+				{
+					block.HasArea = true;
+					block.Min = Vector2(x0, z0) * BLOCK(1);
+					block.Max = Vector2(x1, z1) * BLOCK(1);
+					block.Distance = BLOCK(distance);
+				}
+				else if (tag != "far")
+				{
+					continue;
+				}
+
+				if (room.positions.empty())
+					continue;
+
+				BoundingBox::CreateFromPoints(block.Aabb, room.positions.size(), room.positions.data(), sizeof(Vector3));
+				block.Aabb.Center = Vector3(block.Aabb.Center) + room.Position.ToVector3();
+				block.IsFar = !block.HasArea;
+				_farBlocks.push_back(block);
+			}
+		}
+
+		// Without outer sectors, which are walls.
+		for (int i = 0; i < g_Level.Rooms.size(); i++)
+		{
+			const auto& room = g_Level.Rooms[i];
+			for (int j = 0; j < _farBlocks.size(); j++)
+			{
+				const auto& block = _farBlocks[j];
+				if (block.HasArea &&
+					room.Position.x + BLOCK(1) < block.Max.x && room.Position.x + BLOCK(room.XSize - 1) > block.Min.x &&
+					room.Position.z + BLOCK(1) < block.Max.y && room.Position.z + BLOCK(room.ZSize - 1) > block.Min.y)
+				{
+					_rooms[i].FarBlocks.push_back(j);
+				}
+			}
+		}
+
+		if (!_farBlocks.empty())
+			TENLog("Level has " + std::to_string(_farBlocks.size()) + " far blocks.", LogLevel::Info);
+	}
+
+	void Renderer::UpdateFarBlocks(const Vector3& viewPos)
+	{
+		constexpr float SLACK = BLOCK(4); // Block turned full stays so for this much farther.
+
+		bool isChanged = false;
+		for (auto& block : _farBlocks)
+		{
+			if (!block.HasArea)
+				continue;
+
+			float x = std::max({ block.Min.x - viewPos.x, 0.0f, viewPos.x - block.Max.x });
+			float z = std::max({ block.Min.y - viewPos.z, 0.0f, viewPos.z - block.Max.y });
+
+			bool isFar = Vector2(x, z).Length() > (block.IsFar ? block.Distance : (block.Distance + SLACK));
+			isChanged |= (isFar != block.IsFar);
+			block.IsFar = isFar;
+		}
+
+		if (!isChanged)
+			return;
+
+		int farRoomCount = 0;
+		for (auto& room : _rooms)
+		{
+			room.IsFar = !room.FarBlocks.empty() &&
+				std::all_of(room.FarBlocks.begin(), room.FarBlocks.end(), [&](int i) { return _farBlocks[i].IsFar; });
+			farRoomCount += room.IsFar ? 1 : 0;
+		}
+
+		auto text = std::string();
+		for (const auto& block : _farBlocks)
+			text += block.IsFar ? "." : "#";
+
+		TENLog("Far blocks: " + text + ", " + std::to_string(farRoomCount) + " far rooms.", LogLevel::Info, LogConfig::Debug);
+	}
+
+	// Simple forms are only seen through portals which led to far rooms.
+	void Renderer::CollectFarBlocks(RenderView& renderView)
+	{
+		if (_farViewPort.x >= _farViewPort.z || _farViewPort.y >= _farViewPort.w)
+			return;
+
+		for (const auto& block : _farBlocks)
+		{
+			auto& room = _rooms[block.RoomNumber];
+			auto boxMin = Vector3(block.Aabb.Center) - Vector3(block.Aabb.Extents);
+			auto boxMax = Vector3(block.Aabb.Center) + Vector3(block.Aabb.Extents);
+			if (!block.IsFar || !renderView.Camera.Frustum.AABBInFrustum(boxMin, boxMax))
+				continue;
+
+			// What lies beyond the level may have been reached through a portal, too.
+			auto viewPort = _farViewPort;
+			if (room.Visited)
+			{
+				viewPort = Vector4(
+					std::min(viewPort.x, room.ViewPort.x), std::min(viewPort.y, room.ViewPort.y),
+					std::max(viewPort.z, room.ViewPort.z), std::max(viewPort.w, room.ViewPort.w));
+			}
+			else
+			{
+				room.Visited = true;
+				renderView.RoomsToDraw.push_back(&room);
+			}
+
+			room.ViewPort = viewPort;
+		}
+	}
+
 	// Neither side a portal faces nor its bounds change while rooms are collected, so they are worked out once.
 	void Renderer::CollectOpenPortals(RendererRoom& room, const RenderView& renderView)
 	{
@@ -378,6 +514,16 @@ namespace TEN::Renderer
 			auto clipPort = Vector4(
 				std::max(portal.ViewPort.x, viewPort.x), std::max(portal.ViewPort.y, viewPort.y),
 				std::min(portal.ViewPort.z, viewPort.z), std::min(portal.ViewPort.w, viewPort.w));
+
+			if (_rooms[portal.RoomNumber].IsFar)
+			{
+				_farViewPort.x = std::min(_farViewPort.x, clipPort.x);
+				_farViewPort.y = std::min(_farViewPort.y, clipPort.y);
+				_farViewPort.z = std::max(_farViewPort.z, clipPort.z);
+				_farViewPort.w = std::max(_farViewPort.w, clipPort.w);
+				continue;
+			}
+
 			GetVisibleRooms(to, portal.RoomNumber, clipPort, water, count + 1, onlyRooms, renderView);
 		}
 	}

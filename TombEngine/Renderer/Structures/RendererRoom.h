@@ -43,5 +43,7 @@ namespace TEN::Renderer::Structures
 		BoundingBox BoundingBox;
 		RendererRectangle ClipBounds;
 		std::vector<int> Neighbors;
+		std::vector<int> FarBlocks; // Those it lies in. Same for both rooms of a flipped pair.
+		bool IsFar = false; // All of them are far: not entered.
 	};
 }

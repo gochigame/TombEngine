@@ -33,6 +33,7 @@
 #include "Renderer/Structures/RendererDoor.h"
 #include "Renderer/Structures/RendererDofMode.h"
 #include "Renderer/Structures/RendererStringToDraw.h"
+#include "Renderer/Structures/RendererFarBlock.h"
 #include "Renderer/Structures/RendererRoom.h"
 #include "Renderer/Structures/RendererSprite.h"
 #include "Renderer/Structures/RendererAnimatedTexture.h"
@@ -214,6 +215,8 @@ namespace TEN::Renderer
 		unsigned int _prevFrameItemCollectionNumber = 0;
 		int _visitedDoorsRoomNumber = NO_VALUE; // Room which visited doors belong to.
 		std::vector<const RendererDoor*> _visitedDoors = {};
+		std::vector<RendererFarBlock> _farBlocks = {};
+		Vector4 _farViewPort = Vector4::Zero; // Bounds of all portals into far rooms seen in this view.
 
 		// Lights
 
@@ -413,6 +416,9 @@ namespace TEN::Renderer
 		void BuildHierarchyRecursive(RendererObject* obj, RendererBone* node, RendererBone* parentNode);
 		void UpdateAnimation(RendererItem* rendererItem, RendererObject& rendererObject, const FrameData& frame, int mask, bool useObjectWorldRotation = false, const MoveableAnimBlendData* blend = nullptr, const RootMotionData* rootMotionOffset = nullptr);
 		void CollectOpenPortals(RendererRoom& room, const RenderView& renderView);
+		void InitializeFarBlocks();
+		void UpdateFarBlocks(const Vector3& viewPos);
+		void CollectFarBlocks(RenderView& renderView);
 		bool GetPortalViewPort(const RendererDoor& door, const RenderView& renderView, Vector4& viewPort);
 		void GetVisibleRooms(short from, short to, Vector4 viewPort, bool water, int count, bool onlyRooms, RenderView& renderView);
 		void CollectMirrors(RenderView& renderView);
