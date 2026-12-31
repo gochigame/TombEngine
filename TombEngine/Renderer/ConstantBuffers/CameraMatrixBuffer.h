@@ -49,6 +49,9 @@ namespace TEN::Renderer::ConstantBuffers
 		float InterpolatedFrame;
 		float Gamma;
 		//--
+		int HasFewerSheets; // RenderSaving::FewerSheets.
+		int Padding[3];
+		//--
 		ShaderFogBulb FogBulbs[MAX_FOG_BULBS_DRAW];
 	};
 }

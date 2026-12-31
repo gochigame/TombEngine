@@ -51,6 +51,9 @@ PixelShaderInput VS(VertexShaderInput input)
 		GetWaterEffectDepthFactor(input.Position, CamPositionWS.xyz, WaterEffectDepth) : 0.0f;
 	float moveStrength = Water ? waterDepthFactor * WaterEffectStrength : 1.0f;
 	float3 pos = Move(input.Position, input.Effects * weight, wibble * moveStrength);
+	if (HasFewerSheets)
+		pos = SinkSheet(pos, input.Effects, CamPositionWS.xyz);
+
 	float3 col = Glow(input.Color.xyz, input.Effects, wibble);
 
 	// Refraction

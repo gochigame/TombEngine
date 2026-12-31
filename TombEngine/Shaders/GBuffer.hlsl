@@ -57,6 +57,9 @@ PixelShaderInput VSRooms(VertexShaderInput input)
 		GetWaterEffectDepthFactor(input.Position, CamPositionWS.xyz, WaterEffectDepth) : 0.0f;
 	float moveStrength = Water ? waterDepthFactor * WaterEffectStrength : 1.0f;
 	float3 pos = Move(input.Position, input.Effects * weight, wibble * moveStrength);
+	if (HasFewerSheets)
+		pos = SinkSheet(pos, input.Effects, CamPositionWS.xyz);
+
 
 	// Refraction
 	float4 screenPos = mul(float4(pos, 1.0f), ViewProjection);

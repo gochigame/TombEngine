@@ -46,6 +46,9 @@ cbuffer CBCamera : register(b0)
     float InterpolatedFrame;
     float Gamma;
 	//--
+	int HasFewerSheets;
+	int3 CameraPadding;
+	//--
 	ShaderFogBulb FogBulbs[MAX_FOG_BULBS];
 };
 

@@ -2231,6 +2231,7 @@ namespace TEN::Renderer
 
 		cameraConstantBuffer.AmbientOcclusion = ambientOcclusion ? 1 : 0;
 		cameraConstantBuffer.AmbientOcclusionExponent = 2;
+		cameraConstantBuffer.HasFewerSheets = IsSavingEnabled(RenderSaving::FewerSheets) ? 1 : 0;
 
 		// Set fog bulbs.
 		cameraConstantBuffer.NumFogBulbs = (int)view.FogBulbsToDraw.size();
@@ -3434,6 +3435,8 @@ namespace TEN::Renderer
 				SortRoomsByDistance(rooms, view.Camera.WorldPosition);
 			}
 
+			bool isUpperFirst = rendererPass == RendererPass::GBuffer && IsSavingEnabled(RenderSaving::UpperFirst);
+
 			_isDepthKnown = IsDepthKnown(view, rendererPass);
 			for (const auto* roomPtr : rooms)
 			{
@@ -3445,8 +3448,10 @@ namespace TEN::Renderer
 				
 				for (int animated = 0; animated < 2; animated++)
 				{
-					for (const auto& bucket : room.Buckets)
+					for (int i = 0; i < room.Buckets.size(); i++)
 					{
+						const auto& bucket = room.Buckets[isUpperFirst ? room.Buckets.size() - 1 - i : i];
+
 						if (((animated == 1) ^ bucket.Animated) || bucket.NumVertices == 0)
 							continue;
 
@@ -3486,7 +3491,8 @@ namespace TEN::Renderer
 								bindTexturesAndMaterialsRequired = false;
 							}
 
-							DrawIndexedTriangles(bucket.NumIndices, bucket.StartIndex, 0);
+							bool isReversed = isUpperFirst && bucket.BlendMode == BlendMode::AlphaTest;
+							DrawIndexedTriangles(bucket.NumIndices, isReversed ? bucket.StartIndexReversed : bucket.StartIndex, 0);
 
 							_numRoomsDrawCalls++;
 						}

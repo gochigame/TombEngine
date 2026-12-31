@@ -557,7 +557,9 @@ enum class RenderSaving
 	FewerCopies			 = 1 << 1, // Glow is blended onto the scene, FXAA writes where post-processing reads.
 	SolidFirst			 = 1 << 2, // G-Buffer: all solid faces of rooms before those with holes.
 	NearestFirst		 = 1 << 3, // G-Buffer: rooms by their distance instead of the order in which portals led to them.
-	SameDepth			 = 1 << 4  // Opaque pass: faces with holes are shaded only where the G-Buffer pass has seen them.
+	SameDepth			 = 1 << 4, // Opaque pass: faces with holes are shaded only where the G-Buffer pass has seen them.
+	FewerSheets			 = 1 << 5, // Lawns: some of their sheets sink into the ground with distance. Needs SolidFirst to spare work.
+	UpperFirst			 = 1 << 6  // G-Buffer: faces with holes of a room in reverse order. Compilers lay sheets of lawns from the ground up.
 };
 
 enum class RoomFaces
