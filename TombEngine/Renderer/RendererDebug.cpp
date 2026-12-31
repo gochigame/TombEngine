@@ -6,6 +6,7 @@
 #include "Game/camera.h"
 #include "Game/control/control.h"
 #include "Renderer/Graphics/VRAMTracker.h"
+#include "Specific/clock.h"
 #include "Specific/configuration.h"
 #include "Specific/EngineMain.h"
 
@@ -56,6 +57,8 @@ namespace TEN::Renderer
 	// Writes a line of JSON for each frame, after a first one for the machine and settings.
 	void Renderer::WriteMeasuredFrame(float presentTime)
 	{
+		constexpr auto MEGABYTE = 1024.0 * 1024.0;
+
 		static auto file = std::ofstream(std::filesystem::path{ MeasureFile }, std::ios_base::trunc);
 		static auto startTime = std::chrono::high_resolution_clock::now();
 		static auto lastTime = startTime;
@@ -63,6 +66,15 @@ namespace TEN::Renderer
 
 		auto time = std::chrono::high_resolution_clock::now();
 		const auto& vram = Graphics::VRAMTracker::Get();
+
+		// Asked once a second at most: it takes the driver's time.
+		static auto memory = std::pair<unsigned long long, unsigned long long>{};
+		static int memoryTick = -FPS;
+		if (GlobalCounter >= memoryTick + FPS)
+		{
+			memory = _graphicsDevice->GetGpuMemoryUse();
+			memoryTick = GlobalCounter;
+		}
 
 		if (lastTime == startTime)
 		{
@@ -81,14 +93,15 @@ namespace TEN::Renderer
 			"\"tick\":{},\"time\":{:.3f},\"frame\":{:.3f},\"control\":{:.3f},\"mirrors\":{:.3f},\"rooms\":{:.3f},\"update\":{:.3f},\"draw\":{:.3f},\"present\":{:.3f},"
 			"\"eye\":[{},{},{}],\"target\":[{},{},{}],\"room\":{},"
 			"\"roomsDrawn\":{},\"draws\":{},\"roomDraws\":{},\"staticDraws\":{},\"instancedStaticDraws\":{},\"moveableDraws\":{},\"spriteDraws\":{},"
-			"\"sortedDraws\":{},\"shadowDraws\":{},\"triangles\":{},\"sortedFaces\":{},\"bufferUpdates\":{},\"vramMB\":{:.1f}",
+			"\"sortedDraws\":{},\"shadowDraws\":{},\"triangles\":{},\"sortedFaces\":{},\"bufferUpdates\":{},\"vramMB\":{:.1f},\"cardMemoryMB\":{:.1f},\"cardBudgetMB\":{:.1f}",
 			GlobalCounter, std::chrono::duration<float, std::milli>(time - startTime).count(), std::chrono::duration<float, std::milli>(time - lastTime).count(),
 			ControlPhaseTimeSum, _measuredMirrorsTime, _measuredRoomsTime, _measuredUpdateTime, _measuredDrawTime, presentTime,
 			Camera.pos.x, Camera.pos.y, Camera.pos.z, Camera.target.x, Camera.target.y, Camera.target.z, Camera.pos.RoomNumber,
 			_measuredRooms, _numDrawCalls, _numRoomsDrawCalls, _numStaticsDrawCalls, _numInstancedStaticsDrawCalls, _numMoveablesDrawCalls,
 			_numSpritesDrawCalls + _numInstancedSpritesDrawCalls,
 			_numSortedRoomsDrawCalls + _numSortedMoveablesDrawCalls + _numSortedStaticsDrawCalls + _numSortedSpritesDrawCalls,
-			_numShadowMapDrawCalls, _numTriangles, _measuredSortedFaces, _numConstantBufferUpdates, (unsigned int)vram.GetTotal() / (1024.0f * 1024.0f)));
+			_numShadowMapDrawCalls, _numTriangles, _measuredSortedFaces, _numConstantBufferUpdates, vram.GetTotal() / MEGABYTE,
+			memory.first / MEGABYTE, memory.second / MEGABYTE));
 
 		while (!lines.empty())
 		{

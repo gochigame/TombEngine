@@ -57,18 +57,18 @@ namespace TEN::Renderer::Graphics
 		_usage[category] -= bytes;
 	}
 
-	int VRAMTracker::GetTotal() const
+	long long VRAMTracker::GetTotal() const
 	{
 		auto lock = std::lock_guard(_mutex);
 
-		int total = 0;
+		long long total = 0;
 		for (const auto& [cat, bytes] : _usage)
 			total += bytes;
 
 		return total;
 	}
 
-	int VRAMTracker::GetCategory(VRAMCategory category) const
+	long long VRAMTracker::GetCategory(VRAMCategory category) const
 	{
 		auto lock = std::lock_guard(_mutex);
 
@@ -85,11 +85,11 @@ namespace TEN::Renderer::Graphics
 
 		auto ss = std::stringstream();
 
-		int total = 0;
+		long long total = 0;
 		for (const auto& [cat, bytes] : _usage)
 			total += bytes;
 
-		auto toMB = [](int bytes) { return bytes / (1024.0f * 1024.0f); };
+		auto toMB = [](long long bytes) { return bytes / (1024.0f * 1024.0f); };
 
 		auto catName = [](VRAMCategory cat)
 		{
