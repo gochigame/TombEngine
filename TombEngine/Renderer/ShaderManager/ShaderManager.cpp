@@ -51,7 +51,7 @@ namespace TEN::Renderer::Utils
 
 		Load(Shader::Downscale, "PostProcess", "Downscale", ShaderType::Pixel, {});
 		Load(Shader::Blur, "PostProcess", "Blur", ShaderType::Pixel, {});
-		Load(Shader::GlowCombine, "PostProcess", "GlowCombine", ShaderType::Pixel, {});
+
 
 		Load(Shader::VideoFrame, "PostProcess", "VideoFrame", ShaderType::Pixel, {});
 	}
@@ -143,6 +143,15 @@ namespace TEN::Renderer::Utils
 		Load(Shader::GBufferBatchedStatics, "GBuffer", "Objects", ShaderType::Vertex, batched);
 	}
 
+	void ShaderManager::LoadSavingShaders()
+	{
+		auto solid = std::map<std::string, std::string>{};
+		solid["SOLID"] = "";
+
+		Load(Shader::GlowAdd, "PostProcess", "GlowAdd", ShaderType::Pixel, {});
+		Load(Shader::GBufferSolid, "GBuffer", "", ShaderType::Pixel, solid);
+	}
+
 	void ShaderManager::LoadShaders(int width, int height, bool recompileAAShaders)
 	{
 		TENLog("Loading shaders...", LogLevel::Info);
@@ -160,6 +169,7 @@ namespace TEN::Renderer::Utils
 		LoadCommonShaders();
 		LoadPostprocessShaders();
 		LoadBatchedShaders();
+		LoadSavingShaders();
 	}
 
 	void ShaderManager::Bind(Shader shader, bool forceNull)

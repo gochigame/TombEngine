@@ -149,11 +149,16 @@ namespace TEN::Renderer
 		// *** START OF POST-PROCESSING CHAIN ***
 		
 		// Copy render target to post process render target. --------------------------------------------------------------------
-		_graphicsDevice->ClearRenderTarget2D(_postProcessRenderTarget[0]->GetRenderTarget(), Colors::Transparent);
-		_graphicsDevice->BindRenderTarget(_postProcessRenderTarget[0]->GetRenderTarget(), nullptr);
+		if (!_isSceneInPostProcessTarget)
+		{
+			_graphicsDevice->ClearRenderTarget2D(_postProcessRenderTarget[0]->GetRenderTarget(), Colors::Transparent);
+			_graphicsDevice->BindRenderTarget(_postProcessRenderTarget[0]->GetRenderTarget(), nullptr);
 
-		BindRenderTargetAsTexture(TextureRegister::ColorMap, _renderTarget->GetRenderTarget(), SamplerStateRegister::PointWrap);
-		DrawTriangles(3, 0);
+			BindRenderTargetAsTexture(TextureRegister::ColorMap, _renderTarget->GetRenderTarget(), SamplerStateRegister::PointWrap);
+			DrawTriangles(3, 0);
+		}
+
+		_isSceneInPostProcessTarget = false;
 
 		// Ping-pong between two post-process render targets.
 		int currentRenderTarget = 0;
@@ -397,21 +402,15 @@ namespace TEN::Renderer
 		_graphicsDevice->SetViewport(view.Viewport);
 		_graphicsDevice->SetScissor(view.Viewport);
 
-		// Copy render target to temp render target
-		CopyRenderTarget(renderTarget, _postProcessRenderTarget[0].get(), view);
-
-		// Combine glow
-		_shaders.Bind(Shader::GlowCombine);
-
-		_stPostProcessBuffer.GlowSoftAdd = 1;
+		// Blend glow onto the scene, which spares a copy of it.
 		_stPostProcessBuffer.GlowIntensity = 1.0f;
 		UpdateConstantBuffer(&_stPostProcessBuffer, _cbPostProcessBuffer.get());
 
-		_graphicsDevice->ClearRenderTarget2D(renderTarget->GetRenderTarget(), Colors::Transparent);
+		_shaders.Bind(Shader::GlowAdd);
+		SetBlendMode(BlendMode::Screen, true);
 		_graphicsDevice->BindRenderTarget(renderTarget->GetRenderTarget(), nullptr);
-
-		BindRenderTargetAsTexture(TextureRegister::ColorMap, _postProcessRenderTarget[0]->GetRenderTarget(), SamplerStateRegister::LinearClamp);
 		BindRenderTargetAsTexture(TextureRegister::EmissiveMap, _glowRenderTarget[0]->GetRenderTarget(), SamplerStateRegister::LinearClamp);
 		DrawTriangles(3, 0);
+		SetBlendMode(BlendMode::Opaque, true);
 	}
 }

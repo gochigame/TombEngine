@@ -360,7 +360,7 @@ namespace TEN::Renderer
 			for (auto& bucket : room.buckets)
 			{ 
 				totalVertices += bucket.numQuads * 4 + bucket.numTriangles * 3;
-				totalIndices += bucket.numQuads * 6 + bucket.numTriangles * 3;
+				totalIndices += (bucket.numQuads * 6 + bucket.numTriangles * 3) * ((BlendMode)bucket.blendMode == BlendMode::AlphaTest ? 2 : 1);
 			}
 
 		if (!totalVertices || !totalIndices)
@@ -547,6 +547,17 @@ namespace TEN::Renderer
 				}
 
 				bucket.Centre /= bucket.NumIndices;
+
+				if (bucket.BlendMode == BlendMode::AlphaTest)
+				{
+					bucket.StartIndexReversed = lastIndex;
+					for (auto it = bucket.Polygons.rbegin(); it != bucket.Polygons.rend(); it++)
+					{
+						int count = (it->Shape == 0) ? 6 : 3;
+						std::copy_n(_roomsIndices.begin() + it->BaseIndex, count, _roomsIndices.begin() + lastIndex);
+						lastIndex += count;
+					}
+				}
 
 				rendererRoom.Buckets.push_back(bucket);		
 			}

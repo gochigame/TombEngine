@@ -385,14 +385,10 @@ float3 SoftAddBlend(float3 base, float3 add)
     return 1.0 - (1.0 - base) * (1.0 - add);
 }
 
-float4 PSGlowCombine(PixelShaderInput input) : SV_Target
+// For BlendMode::Screen, which is SoftAddBlend().
+float4 PSGlowAdd(PixelShaderInput input) : SV_Target
 {
-    float3 base = ColorTexture.Sample(LinearClampSampler, input.UV).rgb;
-    float3 glow = GlowTexture.Sample(LinearClampSampler, input.UV).rgb * GlowIntensity;
-
-    float3 outc = (GlowSoftAdd != 0) ? SoftAddBlend(base, glow) : saturate(base + glow);
-
-    return float4(outc, 1);
+    return float4(saturate(GlowTexture.Sample(LinearClampSampler, input.UV).rgb * GlowIntensity), 1.0f);
 }
 
 // Scales the screen and converts it to I420 (BT.709, limited range) for video recording. Render target has 8 bits per

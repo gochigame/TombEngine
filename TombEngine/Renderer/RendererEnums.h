@@ -167,7 +167,8 @@ enum class DepthState
 	Unknown = -1,
 	Write = 0,
 	Read = 1,
-	None = 2
+	None = 2,
+	Equal = 3 // Only what is as near as what the G-Buffer pass has drawn there.
 };
 
 enum class SpriteType
@@ -531,14 +532,25 @@ enum class Shader
 
 	Blur,
 	Downscale,
-	GlowCombine,
 
 	VideoFrame,
 
 	BatchedStatics,
 	GBufferBatchedStatics,
 
+	// Shaders which spare the GPU work
+
+	GlowAdd,
+	GBufferSolid,
+
 	Count
+};
+
+enum class RoomFaces
+{
+	All,
+	Solid,
+	WithHoles
 };
 
 namespace TEN::Renderer::Colors

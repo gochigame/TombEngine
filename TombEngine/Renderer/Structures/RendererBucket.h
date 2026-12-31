@@ -16,6 +16,7 @@ namespace TEN::Renderer::Structures
 		int MaterialIndex;
 		int StartVertex;
 		int StartIndex;
+		int StartIndexReversed = 0; // The same polygons, last one first. Only for buckets of rooms with BlendMode::AlphaTest.
 		int NumVertices;
 		int NumIndices;
 		Vector3 Centre;

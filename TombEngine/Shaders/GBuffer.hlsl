@@ -57,6 +57,7 @@ PixelShaderInput VSRooms(VertexShaderInput input)
 		GetWaterEffectDepthFactor(input.Position, CamPositionWS.xyz, WaterEffectDepth) : 0.0f;
 	float moveStrength = Water ? waterDepthFactor * WaterEffectStrength : 1.0f;
 	float3 pos = Move(input.Position, input.Effects * weight, wibble * moveStrength);
+	pos = SinkSheet(pos, input.Effects, CamPositionWS.xyz);
 
 	// Refraction
 	float4 screenPos = mul(float4(pos, 1.0f), ViewProjection);
@@ -141,7 +142,9 @@ PixelShaderOutput PS(PixelShaderInput input)
 
 	float4 color = Texture.Sample(AnisotropicClampSampler, input.UV);
 
+#ifndef SOLID // Without a discard, the GPU can test and write depth before this shader.
 	DoAlphaTest(color);
+#endif
 	
 	float4 emissive = EmissiveTexture.Sample(AnisotropicClampSampler, input.UV) * GetEmissiveIntensity();
 	float specular = ORSHTexture.Sample(AnisotropicClampSampler, input.UV).z;

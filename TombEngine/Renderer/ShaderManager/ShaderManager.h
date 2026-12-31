@@ -28,6 +28,7 @@ namespace TEN::Renderer::Utils
 		void LoadCommonShaders();
 		void LoadPostprocessShaders();
 		void LoadBatchedShaders();
+		void LoadSavingShaders();
 		void LoadAAShaders(int width, int height, bool recompile);
 
 		std::unique_ptr<IShader> LoadOrCompile(const std::string& fileName, const std::string& funcName, ShaderType type, std::map<std::string, std::string> defines, bool forceRecompile);

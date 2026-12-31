@@ -35,6 +35,8 @@ TombEngine releases are located in this repository (alongside with Tomb Editor):
 * Fixed moveables and statics disappearing in most cases if they reach through a portal, but their own room is out of view.
 * Fixed player being turned away from doors, switches and other fixed objects by a nearby wall while stepping to them.
 * Player no longer walks on the spot for 3 seconds if the way to a fixed object is blocked.
+* The GPU has less to draw: solid faces and near rooms come first in the G-buffer pass, holes are not shaded again in the opaque pass, and the screen is copied less often.
+* Lawns whose sheets are numbered by the level compiler (vertex effect) lose some of them with distance.
 * Statics whose mesh appears once in the view are drawn together. In debug mode, F8 toggles this.
 * Fixed quad bike reaching over railings and other statics with its nose, tipping over the edge behind them and getting stuck there.
 * Fixed buffer overflows with long item names and custom format strings in inventory and savegame menus.

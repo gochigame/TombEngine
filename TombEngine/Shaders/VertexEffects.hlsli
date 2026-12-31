@@ -79,3 +79,25 @@ float3 Move(float3 position, uint effect, float wibble)
 
     return position + float3(0.0f, offset, 0.0f);
 }
+
+// Lawns are stacked level sheets, numbered from lowest (1) to highest (7) by level compiler. 0 is any other face.
+#define SHEET_SPACING (46.0f / 7.0f)
+
+static int DecodeSheet(uint effect)
+{
+    return int((effect >> 27) & 7);
+}
+
+// With distance, sheets that add least to the picture sink into the ground, where they are not shaded: 1 to 3, which
+// those above hide, then 7, which is nearly empty.
+float3 SinkSheet(float3 position, uint effect, float3 cameraPosition)
+{
+    int sheet = DecodeSheet(effect);
+    if (sheet == 0 || (sheet > 3 && sheet < 7))
+        return position;
+
+    float2 range = (sheet == 7) ? float2(14.0f, 18.0f) : float2(6.0f, 8.0f);
+    float amount = saturate((distance(position, cameraPosition) / 1024.0f - range.x) / (range.y - range.x));
+
+    return position + float3(0.0f, amount * (sheet * SHEET_SPACING + 32.0f), 0.0f);
+}
