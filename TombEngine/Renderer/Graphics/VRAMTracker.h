@@ -30,13 +30,13 @@ namespace TEN::Renderer::Graphics
 		void Add(VRAMCategory category, int bytes, const std::string& debugInfo);
 		void Remove(VRAMCategory category, int bytes);
 
-		int GetTotal() const;
-		int GetCategory(VRAMCategory category) const;
+		long long GetTotal() const;
+		long long GetCategory(VRAMCategory category) const;
 		std::string GetSummary() const;
 
 	private:
 		mutable std::mutex _mutex;
-		std::unordered_map<VRAMCategory, int> _usage;
+		std::unordered_map<VRAMCategory, long long> _usage;
 		AdapterInfo _adapterInfo;
 	};
 }

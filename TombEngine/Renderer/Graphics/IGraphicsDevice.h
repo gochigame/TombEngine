@@ -136,6 +136,9 @@ namespace TEN::Renderer::Graphics
 		// Milliseconds of the oldest result not read yet: no value if it is still to come, negative if it is lost.
 		virtual std::optional<float> ReadGpuTimer() = 0;
 
+		// Bytes of the GPU's own memory which the game uses, and how many the system grants it. Zeros if unknown.
+		virtual std::pair<unsigned long long, unsigned long long> GetGpuMemoryUse() = 0;
+
 		virtual void ClearState() = 0;
 
 		virtual std::unique_ptr<ISpriteFont> InitializeSpriteFont(std::string fontPath) = 0;

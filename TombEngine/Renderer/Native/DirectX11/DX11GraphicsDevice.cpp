@@ -8,6 +8,7 @@
 #include "Specific/EngineMain.h"
 #include "Specific/configuration.h"
 #include "Specific/trutils.h"
+#include <dxgi1_4.h>
 #include <wincodec.h>
 #include <ScreenGrab.h>
 #include <ctime>
@@ -1205,6 +1206,22 @@ namespace TEN::Renderer::Native::DirectX11
 			return LOST;
 
 		return (float)((end - begin) * 1000.0 / disjoint.Frequency);
+	}
+
+	std::pair<unsigned long long, unsigned long long> DX11GraphicsDevice::GetGpuMemoryUse()
+	{
+		ComPtr<IDXGIDevice> dxgiDevice;
+		ComPtr<IDXGIAdapter> dxgiAdapter;
+		ComPtr<IDXGIAdapter3> dxgiAdapter3;
+		auto info = DXGI_QUERY_VIDEO_MEMORY_INFO{};
+
+		if (FAILED(_device.As(&dxgiDevice)) || FAILED(dxgiDevice->GetAdapter(&dxgiAdapter)) || FAILED(dxgiAdapter.As(&dxgiAdapter3)) ||
+			FAILED(dxgiAdapter3->QueryVideoMemoryInfo(0, DXGI_MEMORY_SEGMENT_GROUP_LOCAL, &info)))
+		{
+			return { 0, 0 };
+		}
+
+		return { info.CurrentUsage, info.Budget };
 	}
 
 	void DX11GraphicsDevice::ClearState()

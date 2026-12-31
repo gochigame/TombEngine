@@ -200,6 +200,7 @@ namespace TEN::Renderer::Native::DirectX11
 		void BeginGpuTimer() override;
 		void EndGpuTimer() override;
 		std::optional<float> ReadGpuTimer() override;
+		std::pair<unsigned long long, unsigned long long> GetGpuMemoryUse() override;
 		void ClearState() override;
 
 		std::unique_ptr<ISpriteFont> InitializeSpriteFont(std::string fontPath) override;
