@@ -3416,30 +3416,35 @@ namespace TEN::Renderer
 			bool isUpperFirst = (rendererPass == RendererPass::GBuffer);
 
 			_isDepthKnown = IsDepthKnown(view, rendererPass);
-			for (const auto* roomPtr : rooms)
+
+			// Soft edges of faces with holes are blended over what is behind them. This may belong to another room, and rooms
+			// aren't strictly ordered back to front, so soft edges are drawn after all rooms. Otherwise a room drawn later
+			// overwrites them, which shows as a dotted line on its border.
+			int passes = (rendererPass == RendererPass::Opaque) ? 2 : 1;
+			for (int p = 0; p < passes; p++)
 			{
-				const auto& room = *roomPtr;
-				const auto& nativeRoom = g_Level.Rooms[room.RoomNumber];
-
-				bool bindRoomDataRequired = true;
-				bool bindTexturesAndMaterialsRequired = true;
-				
-				for (int animated = 0; animated < 2; animated++)
+				for (const auto* roomPtr : rooms)
 				{
-					for (int i = 0; i < room.Buckets.size(); i++)
+					const auto& room = *roomPtr;
+					const auto& nativeRoom = g_Level.Rooms[room.RoomNumber];
+
+					bool bindRoomDataRequired = true;
+				
+					for (int animated = 0; animated < 2; animated++)
 					{
-						const auto& bucket = room.Buckets[isUpperFirst ? room.Buckets.size() - 1 - i : i];
-
-						if (((animated == 1) ^ bucket.Animated) || bucket.NumVertices == 0)
-							continue;
-
-						if (faces != RoomFaces::All && (bucket.BlendMode == BlendMode::Opaque) != (faces == RoomFaces::Solid))
-							continue;
-
-						int passes = rendererPass == RendererPass::Opaque && bucket.BlendMode == BlendMode::AlphaTest ? 2 : 1;
-
-						for (int p = 0; p < passes; p++)
+						for (int i = 0; i < room.Buckets.size(); i++)
 						{
+							const auto& bucket = room.Buckets[isUpperFirst ? room.Buckets.size() - 1 - i : i];
+
+							if (((animated == 1) ^ bucket.Animated) || bucket.NumVertices == 0)
+								continue;
+
+							if (faces != RoomFaces::All && (bucket.BlendMode == BlendMode::Opaque) != (faces == RoomFaces::Solid))
+								continue;
+
+							if (p == 1 && bucket.BlendMode != BlendMode::AlphaTest)
+								continue;
+
 							if (!SetupBlendModeAndAlphaTest(bucket.BlendMode, rendererPass, p))
 								continue;
 
@@ -3461,21 +3466,14 @@ namespace TEN::Renderer
 								bindRoomDataRequired = false;
 							}
 
-							if (bindTexturesAndMaterialsRequired)
-							{
-								BindMaterial(bucket.MaterialIndex, false);
-								BindBucketTextures(bucket, TextureSource::Rooms, animated);
-
-								bindTexturesAndMaterialsRequired = false;
-							}
+							BindMaterial(bucket.MaterialIndex, false);
+							BindBucketTextures(bucket, TextureSource::Rooms, animated);
 
 							bool isReversed = isUpperFirst && bucket.BlendMode == BlendMode::AlphaTest;
 							DrawIndexedTriangles(bucket.NumIndices, isReversed ? bucket.StartIndexReversed : bucket.StartIndex, 0);
 
 							_numRoomsDrawCalls++;
 						}
-
-						bindTexturesAndMaterialsRequired = true;
 					}
 				}
 			}
