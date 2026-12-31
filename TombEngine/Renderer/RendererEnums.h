@@ -559,7 +559,9 @@ enum class RenderSaving
 	NearestFirst		 = 1 << 3, // G-Buffer: rooms by their distance instead of the order in which portals led to them.
 	SameDepth			 = 1 << 4, // Opaque pass: faces with holes are shaded only where the G-Buffer pass has seen them.
 	FewerSheets			 = 1 << 5, // Lawns: some of their sheets sink into the ground with distance. Needs SolidFirst to spare work.
-	UpperFirst			 = 1 << 6  // G-Buffer: faces with holes of a room in reverse order. Compilers lay sheets of lawns from the ground up.
+	UpperFirst			 = 1 << 6, // G-Buffer: faces with holes of a room in reverse order. Compilers lay sheets of lawns from the ground up.
+	NearMirrors			 = 1 << 7, // Mirror panes farther than 12 blocks are left out, others draw only their part of the screen.
+	SoftEdgesLast		 = 1 << 8  // Opaque pass: soft edges of faces with holes after the solid pixels of all rooms. Mends dotted lines on borders of lawns.
 };
 
 enum class RoomFaces

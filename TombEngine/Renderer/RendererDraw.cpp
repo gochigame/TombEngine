@@ -3437,7 +3437,12 @@ namespace TEN::Renderer
 
 			bool isUpperFirst = rendererPass == RendererPass::GBuffer && IsSavingEnabled(RenderSaving::UpperFirst);
 
+			// Otherwise a room drawn later overwrites them where it lies behind, as rooms aren't strictly ordered back to front.
+			bool isSoftLast = rendererPass == RendererPass::Opaque && IsSavingEnabled(RenderSaving::SoftEdgesLast);
+			int steps = isSoftLast ? 2 : 1;
+
 			_isDepthKnown = IsDepthKnown(view, rendererPass);
+			for (int step = 0; step < steps; step++)
 			for (const auto* roomPtr : rooms)
 			{
 				const auto& room = *roomPtr;
@@ -3462,6 +3467,9 @@ namespace TEN::Renderer
 
 						for (int p = 0; p < passes; p++)
 						{
+							if (isSoftLast && p != step)
+								continue;
+
 							if (!SetupBlendModeAndAlphaTest(bucket.BlendMode, rendererPass, p))
 								continue;
 

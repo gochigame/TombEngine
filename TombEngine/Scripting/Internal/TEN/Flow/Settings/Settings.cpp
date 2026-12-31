@@ -364,7 +364,7 @@ namespace TEN::Scripting
 		"skinning", &GraphicsSettings::Skinning,
 
 		/// Ways of drawing that spare the graphics card work, to compare them.
-		// @tfield[opt=0] int savings Sum of: 1 ambient occlusion at half size, 2 fewer copies of the screen, 4 solid room faces before those with holes, 8 rooms by distance, 16 holes not shaded twice, 32 fewer sheets of lawns with distance, 64 upper sheets of lawns first.
+		// @tfield[opt=0] int savings Sum of: 1 ambient occlusion at half size, 2 fewer copies of the screen, 4 solid room faces before those with holes, 8 rooms by distance, 16 holes not shaded twice, 32 fewer sheets of lawns with distance, 64 upper sheets of lawns first, 128 no mirror panes farther than 12 blocks, 256 soft edges of room faces after all rooms.
 		"savings", &GraphicsSettings::Savings);
 	}
 
