@@ -279,6 +279,10 @@ static std::vector<unsigned char> BuildConfigurationBuffer()
 
 bool SaveConfiguration()
 {
+	// A measurement leaves the settings as they are.
+	if (!MeasureFile.empty())
+		return true;
+
 	if (g_Configuration.Bindings.empty())
 		g_Configuration.Bindings = DEFAULT_KEYBOARD_MOUSE_BINDING_PROFILE;
 

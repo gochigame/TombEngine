@@ -1134,7 +1134,77 @@ namespace TEN::Renderer::Native::DirectX11
 
 	void DX11GraphicsDevice::Present()
 	{
-		_swapChain->Present(1, 0);
+		// Vertical synchronization would hide how long a measured frame takes.
+		_swapChain->Present(MeasureFile.empty() ? 1 : 0, 0);
+	}
+
+	void DX11GraphicsDevice::BeginGpuTimer()
+	{
+		auto timer = GpuTimer{};
+
+		auto desc = D3D11_QUERY_DESC{};
+		desc.Query = D3D11_QUERY_TIMESTAMP_DISJOINT;
+		bool isCreated = SUCCEEDED(_device->CreateQuery(&desc, &timer.Disjoint));
+
+		desc.Query = D3D11_QUERY_TIMESTAMP;
+		isCreated = isCreated && SUCCEEDED(_device->CreateQuery(&desc, &timer.Begin));
+		isCreated = isCreated && SUCCEEDED(_device->CreateQuery(&desc, &timer.End));
+
+		if (isCreated)
+		{
+			_context->Begin(timer.Disjoint.Get());
+			_context->End(timer.Begin.Get());
+		}
+		else
+		{
+			timer = {};
+		}
+
+		_gpuTimers.push_back(timer);
+	}
+
+	void DX11GraphicsDevice::EndGpuTimer()
+	{
+		const auto& timer = _gpuTimers.back();
+		if (timer.Disjoint == nullptr)
+			return;
+
+		_context->End(timer.End.Get());
+		_context->End(timer.Disjoint.Get());
+	}
+
+	std::optional<float> DX11GraphicsDevice::ReadGpuTimer()
+	{
+		constexpr auto LOST = -1.0f;
+
+		if (_gpuTimers.empty())
+			return std::nullopt;
+
+		auto timer = _gpuTimers.front();
+		if (timer.Disjoint == nullptr)
+		{
+			_gpuTimers.pop_front();
+			return LOST;
+		}
+
+		auto disjoint = D3D11_QUERY_DATA_TIMESTAMP_DISJOINT{};
+		unsigned long long begin = 0;
+		unsigned long long end = 0;
+
+		auto result = _context->GetData(timer.Disjoint.Get(), &disjoint, sizeof(disjoint), 0);
+		if (result == S_OK)
+			result = _context->GetData(timer.Begin.Get(), &begin, sizeof(begin), 0);
+		if (result == S_OK)
+			result = _context->GetData(timer.End.Get(), &end, sizeof(end), 0);
+
+		if (result == S_FALSE)
+			return std::nullopt;
+
+		_gpuTimers.pop_front();
+		if (FAILED(result) || disjoint.Disjoint || disjoint.Frequency == 0 || end < begin)
+			return LOST;
+
+		return (float)((end - begin) * 1000.0 / disjoint.Frequency);
 	}
 
 	void DX11GraphicsDevice::ClearState()

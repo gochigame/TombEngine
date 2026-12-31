@@ -297,6 +297,15 @@ namespace TEN::Renderer
 		int _timeRoomsCollector;
 		int _timeDraw;
 		int _timeFrame;
+
+		// Milliseconds of this frame's phases for a measurement (MeasureFile).
+		float _measuredMirrorsTime = 0.0f;
+		float _measuredRoomsTime = 0.0f;
+		float _measuredUpdateTime = 0.0f;
+		float _measuredDrawTime = 0.0f;
+		int _measuredRooms = 0;
+		int _measuredSortedFaces = 0;
+
 		float _fps;
 		int _currentCausticsFrame;
 
@@ -843,6 +852,7 @@ namespace TEN::Renderer
 		std::string GetDefaultAdapterName();
 		std::string SaveScreenshot();
 		void PresentFrame();
+		void WriteMeasuredFrame(float presentTime);
 		void ToggleStaticBatches();
 		void CaptureVideoFrame();
 		const AdapterInfo& GetAdapterInfo() const;

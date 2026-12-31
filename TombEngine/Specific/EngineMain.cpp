@@ -6,6 +6,7 @@
 #include "Renderer/Renderer.h"
 #include "resource.h"
 #include "Sound/sound.h"
+#include "Specific/clock.h"
 #include "Specific/configuration.h"
 #include "Specific/Discord.h"
 #include "Specific/Input/Input.h"
@@ -37,6 +38,7 @@ bool GamePaused = false;
 
 // Global variables
 bool ResetClock;
+std::string MeasureFile;
 std::unique_ptr<ISubsystem> g_Platform;
 std::string GameDirectory;
 
@@ -288,6 +290,10 @@ int main(int argc, char* argv[])
 		{
 			recordingSettings = argv[++i];
 		}
+		else if (ArgEquals(arg.c_str(), "measure") && i + 1 < argc)
+		{
+			MeasureFile = argv[++i];
+		}
 		else if (ArgEquals(arg.c_str(), "sandbox"))
 		{
 			forceSandbox = true;
@@ -525,6 +531,19 @@ int main(int argc, char* argv[])
 				SDL_UnlockMutex(NextResolutionMutex);
 				break;
 			}
+
+			case SDL_EVENT_KEY_DOWN:
+			case SDL_EVENT_MOUSE_BUTTON_DOWN:
+				// Any key ends a measurement, once the level runs.
+				if (!MeasureFile.empty() && GlobalCounter > FPS)
+				{
+					DoTheGame = false;
+					running = false;
+					break;
+				}
+
+				HandleSDLEvent(event);
+				break;
 
 			default:
 				HandleSDLEvent(event);

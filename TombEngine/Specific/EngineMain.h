@@ -13,6 +13,9 @@ extern std::string GameDirectory;
 extern std::unique_ptr<ISubsystem> g_Platform;
 extern bool ResetClock;
 
+// File for the times and counts of each frame (-measure argument); empty if they are not measured.
+extern std::string MeasureFile;
+
 int main(int argc, char* argv[]);
 
 Vector2i GetScreenResolution();

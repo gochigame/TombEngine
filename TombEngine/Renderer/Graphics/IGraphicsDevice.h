@@ -128,6 +128,14 @@ namespace TEN::Renderer::Graphics
 		virtual void BindShader(ShaderStage shaderStage, IShader* shader, bool forceNull) = 0;
 
 		virtual void Present() = 0;
+
+		// Time the GPU spends between both calls. Results come some frames later, in order.
+		virtual void BeginGpuTimer() = 0;
+		virtual void EndGpuTimer() = 0;
+
+		// Milliseconds of the oldest result not read yet: no value if it is still to come, negative if it is lost.
+		virtual std::optional<float> ReadGpuTimer() = 0;
+
 		virtual void ClearState() = 0;
 
 		virtual std::unique_ptr<ISpriteFont> InitializeSpriteFont(std::string fontPath) = 0;

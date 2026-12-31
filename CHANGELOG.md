@@ -16,6 +16,8 @@ TombEngine releases are located in this repository (alongside with Tomb Editor):
 * Added video recording. Ctrl+F12 starts and stops it, and uncompressed MKV files with sound are saved to the `Recordings` directory.
   * Maximum size and frame rate are set by the `-record 1280x720@30` command line argument (this is also the default).
 
+* Added the `-measure FILE` command line argument, which writes the times and counts of each frame to a file as lines of JSON: control phase, search for visible rooms, update, drawing, waiting for the picture and time on the GPU. Vertical synchronization is off, settings are not saved, and the game quits at the end of the level or by any key.
+
 * Level textures in PNG format are decoded on several threads, which shortens loading. The `Flow.Settings.System.multithreaded` setting turns this off.
 
 * Added mirrors which need no space behind them. If all reflection options of a mirror are off, faces of its room in the mirror plane show the reflection.
