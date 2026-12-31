@@ -8,15 +8,17 @@ namespace TEN::Renderer::Structures
 
 	struct RendererDoor
 	{
-		bool Visited;
-		bool InvisibleFromCamera;
 		bool Shut = false; // Not walked through. Set only while mirror panes are ranked.
-		float DotProduct;
 		short RoomNumber;
 		Vector3 Normal;
-		Vector3 CameraToDoor;
 		Vector4 AbsoluteVertices[4];
 		BoundingBox Aabb; // Bounds of absolute vertices.
-		Vector4 TransformedVertices[4];
+	};
+
+	// Portal which can be looked through from the camera, with its bounds on the screen.
+	struct RendererOpenPortal
+	{
+		short RoomNumber;
+		Vector4 ViewPort;
 	};
 }

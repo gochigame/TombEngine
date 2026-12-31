@@ -412,7 +412,8 @@ namespace TEN::Renderer
 		void BuildHierarchy(RendererObject* obj);
 		void BuildHierarchyRecursive(RendererObject* obj, RendererBone* node, RendererBone* parentNode);
 		void UpdateAnimation(RendererItem* rendererItem, RendererObject& rendererObject, const FrameData& frame, int mask, bool useObjectWorldRotation = false, const MoveableAnimBlendData* blend = nullptr, const RootMotionData* rootMotionOffset = nullptr);
-		bool CheckPortal(short parentRoomNumber, RendererDoor* door, Vector4 viewPort, Vector4* clipPort, RenderView& renderView);
+		void CollectOpenPortals(RendererRoom& room, const RenderView& renderView);
+		bool GetPortalViewPort(const RendererDoor& door, const RenderView& renderView, Vector4& viewPort);
 		void GetVisibleRooms(short from, short to, Vector4 viewPort, bool water, int count, bool onlyRooms, RenderView& renderView);
 		void CollectMirrors(RenderView& renderView);
 		void CollectRooms(RenderView& renderView, bool onlyRooms, const Vector4& viewPort = Vector4(-1.0f, -1.0f, 1.0f, 1.0f), const std::vector<int>& roomNumbers = {});

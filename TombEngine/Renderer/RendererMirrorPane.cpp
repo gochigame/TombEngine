@@ -207,10 +207,13 @@ namespace TEN::Renderer
 		auto isHidden = [this](const RendererMirrorPane* pane)
 		{
 			const auto& rect = pane->ScreenRect;
-			const auto& ports = _rooms[pane->RoomNumber].WalkedViewPorts;
-			return std::none_of(ports.begin(), ports.end(), [&rect](const Vector4& port)
+			const auto& strips = _rooms[pane->RoomNumber].WalkedViewPorts;
+			return std::none_of(strips.begin(), strips.end(), [&rect](const std::vector<Vector4>& ports)
 			{
-				return (port.x < rect.z && port.z > rect.x && port.y < rect.w && port.w > rect.y);
+				return std::any_of(ports.begin(), ports.end(), [&rect](const Vector4& port)
+				{
+					return (port.x < rect.z && port.z > rect.x && port.y < rect.w && port.w > rect.y);
+				});
 			});
 		};
 		panes.erase(std::remove_if(panes.begin(), panes.end(), isHidden), panes.end());

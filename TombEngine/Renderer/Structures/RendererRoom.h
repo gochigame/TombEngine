@@ -1,4 +1,5 @@
 #pragma once
+#include <array>
 #include <vector>
 #include <SimpleMath.h>
 #include "Renderer/Graphics/IRenderTarget2D.h"
@@ -20,11 +21,14 @@ namespace TEN::Renderer::Structures
 
 	struct RendererRoom
 	{
+		static constexpr int VIEWPORT_STRIP_COUNT = 64;
+
 		bool Visited;
 		short RoomNumber;
 		Vector4 AmbientLight;
 		Vector4 ViewPort;
-		std::vector<Vector4> WalkedViewPorts;
+		std::array<std::vector<Vector4>, VIEWPORT_STRIP_COUNT> WalkedViewPorts; // By every vertical strip of the screen they reach into.
+		std::vector<RendererOpenPortal> OpenPortals; // Set when room is first visited.
 		std::vector<RendererBucket> Buckets;
 		std::vector<RendererLight> Lights;
 		std::vector<RendererStatic> Statics;

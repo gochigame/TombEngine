@@ -41,16 +41,16 @@ namespace TEN::Renderer
 			room.StaticsToDraw.clear();
 			room.LightsToDraw.clear();
 			room.Decals.clear();
-			room.Visited = false;
 			room.ViewPort = viewPort;
-			room.WalkedViewPorts.clear();
 
-			for (auto& door : room.Doors)
+			// Only visited rooms were walked.
+			if (room.Visited)
 			{
-				door.Visited = false;
-				door.InvisibleFromCamera = false;
-				door.DotProduct = FLT_MAX;
+				for (auto& strip : room.WalkedViewPorts)
+					strip.clear();
 			}
+
+			room.Visited = false;
 		}
 
 		if (!onlyRooms)
@@ -204,49 +204,33 @@ namespace TEN::Renderer
 			renderView.LensFlaresToDraw.push_back(tempLensFlares[i]);
 	}
 
-	bool Renderer::CheckPortal(short parentRoomNumber, RendererDoor* door, Vector4 viewPort, Vector4* clipPort, RenderView& renderView)
+	// Get bounds of portal on the screen. Returns false if it's entirely behind the camera.
+	bool Renderer::GetPortalViewPort(const RendererDoor& door, const RenderView& renderView, Vector4& viewPort)
 	{
-		_numCheckPortalCalls++;
-
-		RendererRoom* room = &_rooms[parentRoomNumber];
-
-		int  zClip = 0;
+		int zClip = 0;
 		Vector4 p[4];
 
-		*clipPort = Vector4(FLT_MAX, FLT_MAX, -FLT_MAX, -FLT_MAX);
+		viewPort = Vector4(FLT_MAX, FLT_MAX, -FLT_MAX, -FLT_MAX);
 
 		for (int i = 0; i < 4; i++)
 		{
-			if (!door->Visited)
-			{
-				p[i] = Vector4::Transform(door->AbsoluteVertices[i], renderView.Camera.ViewProjection);
-				if (p[i].w > 0.0f)
-				{
-					p[i].x *= (1.0f / p[i].w);
-					p[i].y *= (1.0f / p[i].w);
-
-				}
-				door->TransformedVertices[i] = p[i];
-			}
-			else
-			{
-				p[i] = door->TransformedVertices[i];
-			}
+			p[i] = Vector4::Transform(door.AbsoluteVertices[i], renderView.Camera.ViewProjection);
 
 			if (p[i].w > 0.0f)
 			{
-				clipPort->x = std::min(clipPort->x, p[i].x);
-				clipPort->y = std::min(clipPort->y, p[i].y);
-				clipPort->z = std::max(clipPort->z, p[i].x);
-				clipPort->w = std::max(clipPort->w, p[i].y);
+				p[i].x *= (1.0f / p[i].w);
+				p[i].y *= (1.0f / p[i].w);
+
+				viewPort.x = std::min(viewPort.x, p[i].x);
+				viewPort.y = std::min(viewPort.y, p[i].y);
+				viewPort.z = std::max(viewPort.z, p[i].x);
+				viewPort.w = std::max(viewPort.w, p[i].y);
 			}
 			else
 			{
 				zClip++;
 			}
 		}
-
-		door->Visited = true;
 
 		if (zClip == 4)
 			return false;
@@ -263,69 +247,89 @@ namespace TEN::Renderer
 
 					if (a.x < 0.0f && b.x < 0.0f)
 					{
-						clipPort->x = -1.0f;
+						viewPort.x = -1.0f;
 					}
 					else
 					{
 						if (a.x > 0.0f && b.x > 0.0f)
 						{
-							clipPort->z = 1.0f;
+							viewPort.z = 1.0f;
 						}
 						else 
 						{
-							clipPort->x = -1.0f;
-							clipPort->z = 1.0f;
+							viewPort.x = -1.0f;
+							viewPort.z = 1.0f;
 						}
 					}
 
 					if (a.y < 0.0f && b.y < 0.0f)
 					{
-						clipPort->y = -1.0f;
+						viewPort.y = -1.0f;
 					}
 					else
 					{
 						if (a.y > 0.0f && b.y > 0.0f)
 						{
-							clipPort->w = 1.0f;
+							viewPort.w = 1.0f;
 						}
 						else 
 						{
-							clipPort->y = -1.0f;
-							clipPort->w = 1.0f;
+							viewPort.y = -1.0f;
+							viewPort.w = 1.0f;
 						}
 					}
 				}
 			}
 		}
 
-		if (clipPort->x > viewPort.z ||
-			clipPort->y > viewPort.w ||
-			clipPort->z < viewPort.x || 
-			clipPort->w < viewPort.y)
-		{
-			return false;
-		}
-
-		clipPort->x = std::max(clipPort->x, viewPort.x);
-		clipPort->y = std::max(clipPort->y, viewPort.y);
-		clipPort->z = std::min(clipPort->z, viewPort.z);
-		clipPort->w = std::min(clipPort->w, viewPort.w);
-
 		return true;
+	}
+
+	// Neither side a portal faces nor its bounds change while rooms are collected, so they are worked out once.
+	void Renderer::CollectOpenPortals(RendererRoom& room, const RenderView& renderView)
+	{
+		// The view behind a mirror's pane has its own position.
+		auto viewPos = (&renderView == &_gameCamera) ? Vector3(Camera.pos.x, Camera.pos.y, Camera.pos.z) : renderView.Camera.WorldPosition;
+
+		room.OpenPortals.clear();
+		for (const auto& door : room.Doors)
+		{
+			if (door.Shut)
+				continue;
+
+			auto cameraToDoor = viewPos - Vector3(door.AbsoluteVertices[0].x, door.AbsoluteVertices[0].y, door.AbsoluteVertices[0].z);
+			cameraToDoor.Normalize();
+
+			_numDotProducts++;
+			if (door.Normal.Dot(cameraToDoor) < 0.0f)
+				continue;
+
+			auto viewPort = Vector4::Zero;
+			if (GetPortalViewPort(door, renderView, viewPort))
+				room.OpenPortals.push_back({ door.RoomNumber, viewPort });
+		}
 	}
 
 	void Renderer::GetVisibleRooms(short from, short to, Vector4 viewPort, bool water, int count, bool onlyRooms, RenderView& renderView)
 	{
+		auto* room = &_rooms[to];
+
+		auto getStrip = [](float x)
+		{
+			return std::clamp((int)((x + 1.0f) * 0.5f * RendererRoom::VIEWPORT_STRIP_COUNT), 0, RendererRoom::VIEWPORT_STRIP_COUNT - 1);
+		};
+
 		// Viewports only shrink along a path, so a room already walked with a viewport containing this one can't reveal
 		// anything new. This stops both portal rings and repeated walks through branching portals.
-		for (const auto& walked : _rooms[to].WalkedViewPorts)
+		// A viewport containing this one also reaches into the strip of its middle, so the other strips needn't be searched.
+		for (const auto& walked : room->WalkedViewPorts[getStrip((viewPort.x + viewPort.z) * 0.5f)])
 		{
 			if (walked.x <= viewPort.x && walked.y <= viewPort.y && walked.z >= viewPort.z && walked.w >= viewPort.w)
 				return;
 		}
 
 		static constexpr int MAX_SEARCH_DEPTH = 64;
-		if (_rooms[to].Visited && count > MAX_SEARCH_DEPTH)
+		if (room->Visited && count > MAX_SEARCH_DEPTH)
 		{
 			TENLog(
 				"Maximum room collection depth of " + std::to_string(MAX_SEARCH_DEPTH) + " was reached with room " + std::to_string(to),
@@ -333,11 +337,11 @@ namespace TEN::Renderer
 			return;
 		}
 
-		_rooms[to].WalkedViewPorts.push_back(viewPort);
+		int lastStrip = getStrip(viewPort.z);
+		for (int i = getStrip(viewPort.x); i <= lastStrip; i++)
+			room->WalkedViewPorts[i].push_back(viewPort);
 
 		_numGetVisibleRoomsCalls++;
-
-		auto* room = &_rooms[to];
 
 		if (!room->Visited)
 		{
@@ -345,6 +349,7 @@ namespace TEN::Renderer
 
 			renderView.RoomsToDraw.push_back(room);
 
+			CollectOpenPortals(*room, renderView);
 			CollectLightsForRoom(to, renderView);
 			CollectDecalsForRoom(to, renderView);
 
@@ -357,46 +362,23 @@ namespace TEN::Renderer
 		room->ViewPort.z = std::max(room->ViewPort.z, viewPort.z);
 		room->ViewPort.w = std::max(room->ViewPort.w, viewPort.w);
 
-		// The view behind a mirror's pane has its own position.
-		auto viewPos = (&renderView == &_gameCamera) ? Vector3(Camera.pos.x, Camera.pos.y, Camera.pos.z) : renderView.Camera.WorldPosition;
-
-		Vector4 clipPort;
-		for (int i = 0; i < room->Doors.size(); i++)
+		for (const auto& portal : room->OpenPortals)
 		{
-			auto* door = &room->Doors[i];
-
-			if (door->InvisibleFromCamera || door->Shut)
+			if (from == portal.RoomNumber)
 				continue;
 
-			if (!door->Visited)
-			{
-				door->CameraToDoor = Vector3(
-					viewPos.x - (door->AbsoluteVertices[0].x),
-					viewPos.y - (door->AbsoluteVertices[0].y),
-					viewPos.z - (door->AbsoluteVertices[0].z));
-				door->CameraToDoor.Normalize();
-			}
+			_numCheckPortalCalls++;
 
-			// IMPORTANT: dot = 0 would generate ambiguity becase door could be traversed in both directions, potentially 
-			// generating endless loops. We need to exclude this.
-
-			if (door->DotProduct == FLT_MAX)
+			if (portal.ViewPort.x > viewPort.z || portal.ViewPort.y > viewPort.w ||
+				portal.ViewPort.z < viewPort.x || portal.ViewPort.w < viewPort.y)
 			{
-				door->DotProduct = 
-					door->Normal.x * door->CameraToDoor.x +
-					door->Normal.y * door->CameraToDoor.y +
-					door->Normal.z * door->CameraToDoor.z;
-				_numDotProducts++;
-			}
-
-			if (door->DotProduct < 0)
-			{
-				door->InvisibleFromCamera = true;
 				continue;
 			}
 
-			if (from != door->RoomNumber && CheckPortal(to, door, viewPort, &clipPort, renderView))
-				GetVisibleRooms(to, door->RoomNumber, clipPort, water, count + 1, onlyRooms, renderView);
+			auto clipPort = Vector4(
+				std::max(portal.ViewPort.x, viewPort.x), std::max(portal.ViewPort.y, viewPort.y),
+				std::min(portal.ViewPort.z, viewPort.z), std::min(portal.ViewPort.w, viewPort.w));
+			GetVisibleRooms(to, portal.RoomNumber, clipPort, water, count + 1, onlyRooms, renderView);
 		}
 	}
 
