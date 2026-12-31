@@ -18,7 +18,7 @@ TombEngine releases are located in this repository (alongside with Tomb Editor):
 
 * Added the `-measure FILE` command line argument, which writes the times and counts of each frame to a file as lines of JSON: control phase, search for visible rooms, update, drawing, waiting for the picture and time on the GPU. Vertical synchronization is off, settings are not saved, and the game quits at the end of the level or by any key.
   * It also writes the GPU time of each part of a frame and, in one of eight frames, how many pixels each part shaded.
-* Added `Graphics.savings` setting, which spares the GPU work: 1 for ambient occlusion at half size, 2 for fewer copies of the screen, 4 for solid room faces drawn before those with holes; sums for several.
+* Added `Graphics.savings` setting, which spares the GPU work: 1 for ambient occlusion at half size, 2 for fewer copies of the screen, 4 for solid room faces drawn before those with holes, 8 for rooms drawn by distance, 16 for not shading holes again in the opaque pass; sums for several.
 
 * Level textures in PNG format are decoded on several threads, which shortens loading. The `Flow.Settings.System.multithreaded` setting turns this off.
 

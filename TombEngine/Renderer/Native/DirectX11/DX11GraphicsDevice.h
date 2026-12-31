@@ -66,6 +66,7 @@ namespace TEN::Renderer::Native::DirectX11
 
 		ComPtr<ID3D11DepthStencilState> _depthReadState = nullptr;
 		ComPtr<ID3D11DepthStencilState> _depthWriteState = nullptr;
+		ComPtr<ID3D11DepthStencilState> _depthEqualState = nullptr;
 
 		ComPtr <ID3D11SamplerState> _pointWrapSamplerState = nullptr;
 		ComPtr<ID3D11SamplerState> _shadowSampler;

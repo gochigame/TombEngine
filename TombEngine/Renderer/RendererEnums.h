@@ -167,7 +167,8 @@ enum class DepthState
 	Unknown = -1,
 	Write = 0,
 	Read = 1,
-	None = 2
+	None = 2,
+	Equal = 3 // Only what is as near as what the G-Buffer pass has drawn there.
 };
 
 enum class SpriteType
@@ -554,7 +555,9 @@ enum class RenderSaving
 {
 	HalfAmbientOcclusion = 1 << 0, // Ambient occlusion for one of four pixels, the others by the nearest of same depth.
 	FewerCopies			 = 1 << 1, // Glow is blended onto the scene, FXAA writes where post-processing reads.
-	SolidFirst			 = 1 << 2  // G-Buffer: all solid faces of rooms before those with holes.
+	SolidFirst			 = 1 << 2, // G-Buffer: all solid faces of rooms before those with holes.
+	NearestFirst		 = 1 << 3, // G-Buffer: rooms by their distance instead of the order in which portals led to them.
+	SameDepth			 = 1 << 4  // Opaque pass: faces with holes are shaded only where the G-Buffer pass has seen them.
 };
 
 enum class RoomFaces

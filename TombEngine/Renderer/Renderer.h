@@ -120,6 +120,7 @@ namespace TEN::Renderer
 		std::unique_ptr<IRenderSurface2D> _legacyReflectionsRenderTarget;
 		std::unique_ptr<IRenderSurface2D> _SSAORenderTarget;
 		std::unique_ptr<IRenderSurface2D> _SSAOHalfRenderTarget;
+		bool _isDepthKnown = false; // While drawing what the G-Buffer pass has drawn alike.
 		bool _isSceneInPostProcessTarget = false; // Antialiasing has already written it there.
 		std::unique_ptr<IRenderSurface2D> _SSAOBlurredRenderTarget;
 		std::unique_ptr<IRenderSurface2D> _SMAASceneRenderTarget;
@@ -462,7 +463,9 @@ namespace TEN::Renderer
 		void DrawHorizonAndSky(IDepthTarget* depthTarget, RenderView& renderView, int arrayIndex = 0, bool reflectionPass = false);
 		void DrawHorizonAndSkyForReflections(RenderView& renderView);
 		void DrawRooms(RenderView& view, RendererPass rendererPass, RoomFaces faces = RoomFaces::All);
+		void SortRoomsByDistance(std::vector<RendererRoom*>& rooms, const Vector3& viewPos) const;
 		bool IsSavingEnabled(RenderSaving saving) const;
+		bool IsDepthKnown(const RenderView& view, RendererPass rendererPass) const;
 		void DrawItems(RenderView& view, RendererPass rendererPass, bool onlyPlayer = false);
 		void DrawAnimatingItem(RendererItem* item, RenderView& view, RendererPass rendererPass);
 		void DrawEffects(RenderView& view, RendererPass rendererPass);

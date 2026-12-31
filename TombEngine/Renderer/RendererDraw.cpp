@@ -2869,7 +2869,10 @@ namespace TEN::Renderer
 
 			if (statics)
 			{
+				_isDepthKnown = IsDepthKnown(view, pass);
 				DrawStatics(view, pass);
+				_isDepthKnown = false;
+
 				DrawDebris(view, pass); // Debris mostly originate from shatter statics.
 			}
 
@@ -3308,6 +3311,34 @@ namespace TEN::Renderer
 		}
 	}
 
+	// Views in mirror panes have no G-Buffer pass.
+	bool Renderer::IsDepthKnown(const RenderView& view, RendererPass rendererPass) const
+	{
+		return rendererPass == RendererPass::Opaque && &view == &_gameCamera && IsSavingEnabled(RenderSaving::SameDepth);
+	}
+
+	// Nearest first by their boxes. Simple forms of distant blocks come last, because their rooms' boxes don't enclose them.
+	void Renderer::SortRoomsByDistance(std::vector<RendererRoom*>& rooms, const Vector3& viewPos) const
+	{
+		auto keys = std::vector<std::pair<float, RendererRoom*>>{};
+		keys.reserve(rooms.size());
+
+		for (auto* room : rooms)
+		{
+			auto center = Vector3(room->BoundingBox.Center);
+			auto extents = Vector3(room->BoundingBox.Extents);
+			float distance = Vector3::Distance(viewPos, Vector3::Min(Vector3::Max(viewPos, center - extents), center + extents));
+
+			if (std::any_of(_farBlocks.begin(), _farBlocks.end(), [&](const auto& block) { return block.RoomNumber == room->RoomNumber; }))
+				distance = FLT_MAX;
+
+			keys.push_back({ distance, room });
+		}
+
+		std::stable_sort(keys.begin(), keys.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+		std::transform(keys.begin(), keys.end(), rooms.begin(), [](const auto& key) { return key.second; });
+	}
+
 	void Renderer::DrawRooms(RenderView& view, RendererPass rendererPass, RoomFaces faces)
 	{
 		if (rendererPass == RendererPass::CollectTransparentFaces)
@@ -3390,15 +3421,23 @@ namespace TEN::Renderer
 				BindRenderTargetAsTexture(TextureRegister::SSAO, _SSAOBlurredRenderTarget->GetRenderTarget(), SamplerStateRegister::PointWrap);
 			}
 
-			// In G-Buffer pass, draw rooms front to back to maximize early depth rejection. Room collector
-			// traverses portals starting from camera's room, so collection order is already front to back.
+			// In G-Buffer pass, draw rooms front to back to maximize early depth rejection. Collection order is only
+			// roughly so: collector follows each chain of portals to its end before it takes the next one.
 			// Other passes keep the reversed order (back to front).
-			int roomCount = (int)view.RoomsToDraw.size();
-			for (int i = 0; i < roomCount; i++)
+			auto rooms = view.RoomsToDraw;
+			if (rendererPass != RendererPass::GBuffer)
 			{
-				int index = (rendererPass == RendererPass::GBuffer) ? i : (roomCount - 1 - i);
+				std::reverse(rooms.begin(), rooms.end());
+			}
+			else if (IsSavingEnabled(RenderSaving::NearestFirst))
+			{
+				SortRoomsByDistance(rooms, view.Camera.WorldPosition);
+			}
 
-				const auto& room = *view.RoomsToDraw[index];
+			_isDepthKnown = IsDepthKnown(view, rendererPass);
+			for (const auto* roomPtr : rooms)
+			{
+				const auto& room = *roomPtr;
 				const auto& nativeRoom = g_Level.Rooms[room.RoomNumber];
 
 				bool bindRoomDataRequired = true;
@@ -3457,6 +3496,7 @@ namespace TEN::Renderer
 				}
 			}
 
+			_isDepthKnown = false;
 			ResetScissor();
 		}
 	}
@@ -3973,6 +4013,10 @@ namespace TEN::Renderer
 				{
 					SetBlendMode(BlendMode::Opaque);
 					SetAlphaTest(AlphaTestMode::GreatherThan, ALPHA_TEST_THRESHOLD);
+
+					// G-Buffer pass had the same threshold. Holes fail this test before they are shaded.
+					if (_isDepthKnown)
+						SetDepthState(DepthState::Equal);
 				}
 				else
 				{

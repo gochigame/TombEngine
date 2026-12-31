@@ -236,6 +236,10 @@ namespace TEN::Renderer::Native::DirectX11
 			_context->OMSetDepthStencilState(_renderStates->DepthNone(), 0xFFFFFFFF);
 			break;
 
+		case DepthState::Equal:
+			_context->OMSetDepthStencilState(_depthEqualState.Get(), 0xFFFFFFFF);
+			break;
+
 		}
 	}
 
@@ -638,6 +642,8 @@ namespace TEN::Renderer::Native::DirectX11
 		throwIfFailed(_device->CreateDepthStencilState(&depthStateDesc, _depthWriteState.GetAddressOf()));
 		depthStateDesc.DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ZERO;
 		throwIfFailed(_device->CreateDepthStencilState(&depthStateDesc, _depthReadState.GetAddressOf()));
+		depthStateDesc.DepthFunc = D3D11_COMPARISON_EQUAL;
+		throwIfFailed(_device->CreateDepthStencilState(&depthStateDesc, _depthEqualState.GetAddressOf()));
 		SetDepthState(DepthState::Write);
 
 		D3D11_BLEND_DESC blendStateDesc{};
