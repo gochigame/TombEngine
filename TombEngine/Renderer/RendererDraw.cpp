@@ -32,6 +32,7 @@
 #include "Renderer/Renderer.h"
 #include "Renderer/Structures/RendererSortableObject.h"
 #include "Specific/configuration.h"
+#include "Specific/EngineMain.h"
 #include "Specific/level.h"
 #include "Specific/trutils.h"
 
@@ -2268,10 +2269,13 @@ namespace TEN::Renderer
 		_prevFrameItemCollectionNumber = _itemCollectionNumber;
 		BindSceneState();
 		DrawMirrorPanes(view);
+		auto roomsTime = std::chrono::high_resolution_clock::now();
 		CollectMirrors(view);
 		CollectRooms(view, false);
 		_invalidateCache = false;
 		auto time = std::chrono::high_resolution_clock::now();
+		_measuredMirrorsTime = std::chrono::duration<float, std::milli>(roomsTime - time1).count();
+		_measuredRoomsTime = std::chrono::duration<float, std::milli>(time - roomsTime).count();
 		_timeRoomsCollector = (std::chrono::duration_cast<ns>(time - time1)).count() / 1000000;
 		time1 = time;
 
@@ -2315,6 +2319,7 @@ namespace TEN::Renderer
 
 		auto time2 = std::chrono::high_resolution_clock::now();
 		_timeUpdate = (std::chrono::duration_cast<ns>(time2 - time1)).count() / 1000000;
+		_measuredUpdateTime = std::chrono::duration<float, std::milli>(time2 - time1).count();
 		time1 = time2;
 
 		BindSceneState();
@@ -2454,6 +2459,9 @@ namespace TEN::Renderer
 
 		time2 = std::chrono::high_resolution_clock::now();
 		_timeFrame = (std::chrono::duration_cast<ns>(time2 - time1)).count() / 1000000;
+		_measuredDrawTime = std::chrono::duration<float, std::milli>(time2 - time1).count();
+		_measuredRooms = (int)view.RoomsToDraw.size();
+		_measuredSortedFaces = (int)view.TransparentSortKeys.size();
 		time1 = time2;
 
 		ClearScene();
@@ -3790,10 +3798,24 @@ namespace TEN::Renderer
 	void Renderer::Render(float interpFactor)
 	{
 		InterpolateCamera(interpFactor);
+
+		if (!MeasureFile.empty())
+			_graphicsDevice->BeginGpuTimer();
+
 		RenderScene(_backBuffer.get(), _gameCamera);
 
 		_graphicsDevice->ClearState();
-		PresentFrame(); // 1 0
+
+		if (MeasureFile.empty())
+		{
+			PresentFrame();
+			return;
+		}
+
+		_graphicsDevice->EndGpuTimer();
+		auto time = std::chrono::high_resolution_clock::now();
+		PresentFrame();
+		WriteMeasuredFrame(std::chrono::duration<float, std::milli>(std::chrono::high_resolution_clock::now() - time).count());
 	}
 
 	void Renderer::DrawMesh(RendererItem* itemToDraw, RendererMesh* mesh, RendererObjectType type, int boneIndex, bool skinned, RenderView& view, RendererPass rendererPass)

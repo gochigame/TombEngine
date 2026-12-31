@@ -28,6 +28,7 @@
 #include "Scripting/Internal/TEN/Types/Vec2/Vec2.h"
 #include "Scripting/Internal/TEN/Types/Vec3/Vec3.h"
 #include "Sound/sound.h"
+#include "Specific/EngineMain.h"
 #include "Specific/trutils.h"
 
 using namespace TEN::Gui;
@@ -892,7 +893,8 @@ bool FlowHandler::DoFlow()
 			loadFromSavegame = false;
 		}
 
-		bool exitGame = false;
+		// A measurement ends with its level.
+		bool exitGame = !MeasureFile.empty();
 
 		switch (status)
 		{

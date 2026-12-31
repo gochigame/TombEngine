@@ -43,6 +43,15 @@ namespace TEN::Renderer::Native::DirectX11
 		std::deque<std::pair<const unsigned char*, std::future<ComPtr<ID3D11Texture2D>>>> _decodingFiles;
 		void StartDecoding();
 
+		struct GpuTimer
+		{
+			ComPtr<ID3D11Query> Disjoint = nullptr;
+			ComPtr<ID3D11Query> Begin	 = nullptr;
+			ComPtr<ID3D11Query> End		 = nullptr;
+		};
+
+		std::deque<GpuTimer> _gpuTimers; // The last one is running between BeginGpuTimer() and EndGpuTimer().
+
 		std::unique_ptr<CommonStates> _renderStates = nullptr;
 
 		ComPtr<ID3D11DepthStencilState> _depthReadState = nullptr;
@@ -188,6 +197,9 @@ namespace TEN::Renderer::Native::DirectX11
 		void BindShader(ShaderStage shaderStage, IShader* shader, bool forceNull) override;
 
 		void Present() override;
+		void BeginGpuTimer() override;
+		void EndGpuTimer() override;
+		std::optional<float> ReadGpuTimer() override;
 		void ClearState() override;
 
 		std::unique_ptr<ISpriteFont> InitializeSpriteFont(std::string fontPath) override;

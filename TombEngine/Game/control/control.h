@@ -77,6 +77,7 @@ extern std::vector<int> ActiveItems;
 extern std::vector<int> FreeItemSlots;
 
 extern int ControlPhaseTime;
+extern float ControlPhaseTimeSum; // Milliseconds of all control phases since the last measured frame.
 
 extern std::vector<short> OutsideRoomTable[OUTSIDE_SIZE][OUTSIDE_SIZE];
 
