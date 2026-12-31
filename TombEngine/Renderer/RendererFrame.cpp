@@ -357,16 +357,29 @@ namespace TEN::Renderer
 	{
 		constexpr float SLACK = BLOCK(4); // Block turned full stays so for this much farther.
 
+		auto getRange = [&](const RendererFarBlock& block)
+		{
+			float x = std::max({ block.Min.x - viewPos.x, 0.0f, viewPos.x - block.Max.x });
+			float z = std::max({ block.Min.y - viewPos.z, 0.0f, viewPos.z - block.Max.y });
+			return Vector2(x, z).Length();
+		};
+
+		// The search for visible rooms ends at a far block, so none may be nearer than a full one, which would be missing behind it.
+		float fullRange = 0.0f;
+		for (const auto& block : _farBlocks)
+		{
+			float range = getRange(block);
+			if (block.HasArea && range <= (block.IsFar ? block.Distance : (block.Distance + SLACK)))
+				fullRange = std::max(fullRange, range);
+		}
+
 		bool isChanged = false;
 		for (auto& block : _farBlocks)
 		{
 			if (!block.HasArea)
 				continue;
 
-			float x = std::max({ block.Min.x - viewPos.x, 0.0f, viewPos.x - block.Max.x });
-			float z = std::max({ block.Min.y - viewPos.z, 0.0f, viewPos.z - block.Max.y });
-
-			bool isFar = Vector2(x, z).Length() > (block.IsFar ? block.Distance : (block.Distance + SLACK));
+			bool isFar = getRange(block) > fullRange;
 			isChanged |= (isFar != block.IsFar);
 			block.IsFar = isFar;
 		}
