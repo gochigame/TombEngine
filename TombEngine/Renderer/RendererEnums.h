@@ -538,7 +538,30 @@ enum class Shader
 	BatchedStatics,
 	GBufferBatchedStatics,
 
+	// Savings (RenderSaving)
+
+	SsaoHalf,
+	SsaoBlurHalf,
+	SsaoUpsample,
+	GlowAdd,
+	GBufferSolid,
+
 	Count
+};
+
+// Bits of the setting Graphics.savings: ways of drawing that spare the GPU work.
+enum class RenderSaving
+{
+	HalfAmbientOcclusion = 1 << 0, // Ambient occlusion for one of four pixels, the others by the nearest of same depth.
+	FewerCopies			 = 1 << 1, // Glow is blended onto the scene, FXAA writes where post-processing reads.
+	SolidFirst			 = 1 << 2  // G-Buffer: all solid faces of rooms before those with holes.
+};
+
+enum class RoomFaces
+{
+	All,
+	Solid,
+	WithHoles
 };
 
 namespace TEN::Renderer::Colors

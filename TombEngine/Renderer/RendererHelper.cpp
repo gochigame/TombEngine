@@ -741,6 +741,11 @@ namespace TEN::Renderer
 		return g_Configuration.EnableHighFramerate ? (g_Renderer.GetScreenRefreshRate() / (float)FPS) : 1.0f;
 	}
 
+	bool Renderer::IsSavingEnabled(RenderSaving saving) const
+	{
+		return (g_GameFlow->GetSettings()->Graphics.Savings & (int)saving) != 0;
+	}
+
 	float Renderer::GetInterpolationFactor(bool forceRawValue) const
 	{
 		return (forceRawValue || g_GameFlow->CurrentFreezeMode == FreezeMode::None) ? _interpolationFactor : 0.0f;

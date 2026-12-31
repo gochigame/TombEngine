@@ -1139,73 +1139,126 @@ namespace TEN::Renderer::Native::DirectX11
 		_swapChain->Present(MeasureFile.empty() ? 1 : 0, 0);
 	}
 
-	void DX11GraphicsDevice::BeginGpuTimer()
+	ComPtr<ID3D11Query> DX11GraphicsDevice::CreateQuery(D3D11_QUERY type)
+	{
+		auto desc = D3D11_QUERY_DESC{};
+		desc.Query = type;
+
+		ComPtr<ID3D11Query> query;
+		if (FAILED(_device->CreateQuery(&desc, &query)))
+			return nullptr;
+
+		return query;
+	}
+
+	void DX11GraphicsDevice::BeginGpuTimer(bool countPixels)
 	{
 		auto timer = GpuTimer{};
+		timer.Disjoint = CreateQuery(D3D11_QUERY_TIMESTAMP_DISJOINT);
+		timer.Begin = CreateQuery(D3D11_QUERY_TIMESTAMP);
 
-		auto desc = D3D11_QUERY_DESC{};
-		desc.Query = D3D11_QUERY_TIMESTAMP_DISJOINT;
-		bool isCreated = SUCCEEDED(_device->CreateQuery(&desc, &timer.Disjoint));
-
-		desc.Query = D3D11_QUERY_TIMESTAMP;
-		isCreated = isCreated && SUCCEEDED(_device->CreateQuery(&desc, &timer.Begin));
-		isCreated = isCreated && SUCCEEDED(_device->CreateQuery(&desc, &timer.End));
-
-		if (isCreated)
+		if (timer.Disjoint == nullptr || timer.Begin == nullptr)
 		{
-			_context->Begin(timer.Disjoint.Get());
-			_context->End(timer.Begin.Get());
+			_gpuTimers.push_back({});
+			return;
 		}
-		else
+
+		_context->Begin(timer.Disjoint.Get());
+		_context->End(timer.Begin.Get());
+
+		if (countPixels)
 		{
-			timer = {};
+			timer.Pixels = CreateQuery(D3D11_QUERY_PIPELINE_STATISTICS);
+			if (timer.Pixels != nullptr)
+				_context->Begin(timer.Pixels.Get());
 		}
 
 		_gpuTimers.push_back(timer);
+		_isGpuTimerRunning = true;
+	}
+
+	void DX11GraphicsDevice::EndGpuPart(const char* name)
+	{
+		if (!_isGpuTimerRunning)
+			return;
+
+		auto& timer = _gpuTimers.back();
+		auto part = GpuTimer::Part{ name, CreateQuery(D3D11_QUERY_TIMESTAMP), timer.Pixels };
+		if (part.End == nullptr)
+			return;
+
+		_context->End(part.End.Get());
+
+		if (timer.Pixels != nullptr)
+		{
+			_context->End(timer.Pixels.Get());
+			timer.Pixels = CreateQuery(D3D11_QUERY_PIPELINE_STATISTICS);
+			if (timer.Pixels != nullptr)
+				_context->Begin(timer.Pixels.Get());
+		}
+
+		timer.Parts.push_back(part);
 	}
 
 	void DX11GraphicsDevice::EndGpuTimer()
 	{
-		const auto& timer = _gpuTimers.back();
-		if (timer.Disjoint == nullptr)
+		if (!_isGpuTimerRunning)
 			return;
 
-		_context->End(timer.End.Get());
+		auto& timer = _gpuTimers.back();
+		if (timer.Pixels != nullptr)
+			_context->End(timer.Pixels.Get());
+
 		_context->End(timer.Disjoint.Get());
+		_isGpuTimerRunning = false;
 	}
 
-	std::optional<float> DX11GraphicsDevice::ReadGpuTimer()
+	std::optional<std::vector<GpuPart>> DX11GraphicsDevice::ReadGpuTimer()
 	{
-		constexpr auto LOST = -1.0f;
-
 		if (_gpuTimers.empty())
 			return std::nullopt;
 
-		auto timer = _gpuTimers.front();
+		const auto& timer = _gpuTimers.front();
+		auto parts = std::vector<GpuPart>{};
 		if (timer.Disjoint == nullptr)
 		{
 			_gpuTimers.pop_front();
-			return LOST;
+			return parts;
 		}
 
 		auto disjoint = D3D11_QUERY_DATA_TIMESTAMP_DISJOINT{};
-		unsigned long long begin = 0;
-		unsigned long long end = 0;
+		unsigned long long last = 0;
 
 		auto result = _context->GetData(timer.Disjoint.Get(), &disjoint, sizeof(disjoint), 0);
 		if (result == S_OK)
-			result = _context->GetData(timer.Begin.Get(), &begin, sizeof(begin), 0);
-		if (result == S_OK)
-			result = _context->GetData(timer.End.Get(), &end, sizeof(end), 0);
+			result = _context->GetData(timer.Begin.Get(), &last, sizeof(last), 0);
+
+		for (const auto& part : timer.Parts)
+		{
+			unsigned long long end = 0;
+			if (result == S_OK)
+				result = _context->GetData(part.End.Get(), &end, sizeof(end), 0);
+
+			auto pixels = D3D11_QUERY_DATA_PIPELINE_STATISTICS{};
+			if (result == S_OK && part.Pixels != nullptr)
+				result = _context->GetData(part.Pixels.Get(), &pixels, sizeof(pixels), 0);
+
+			if (result != S_OK)
+				break;
+
+			float time = (disjoint.Frequency == 0 || end < last) ? 0.0f : (float)((end - last) * 1000.0 / disjoint.Frequency);
+			parts.push_back({ part.Name, time, part.Pixels != nullptr ? (long long)pixels.PSInvocations : -1 });
+			last = end;
+		}
 
 		if (result == S_FALSE)
 			return std::nullopt;
 
 		_gpuTimers.pop_front();
-		if (FAILED(result) || disjoint.Disjoint || disjoint.Frequency == 0 || end < begin)
-			return LOST;
+		if (FAILED(result) || disjoint.Disjoint)
+			parts.clear();
 
-		return (float)((end - begin) * 1000.0 / disjoint.Frequency);
+		return parts;
 	}
 
 	std::pair<unsigned long long, unsigned long long> DX11GraphicsDevice::GetGpuMemoryUse()

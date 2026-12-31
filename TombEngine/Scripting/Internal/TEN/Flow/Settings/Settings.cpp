@@ -361,7 +361,11 @@ namespace TEN::Scripting
 
 		/// Enable skinning.
 		// @tfield[opt=true] bool skinning If enabled, skinning will be used for animated objects with skinned mesh. Disable to force classic TR workflow.
-		"skinning", &GraphicsSettings::Skinning);
+		"skinning", &GraphicsSettings::Skinning,
+
+		/// Ways of drawing that spare the graphics card work, to compare them.
+		// @tfield[opt=0] int savings Sum of: 1 ambient occlusion at half size, 2 fewer copies of the screen, 4 solid room faces before those with holes.
+		"savings", &GraphicsSettings::Savings);
 	}
 
 	/* @fieldtype HairSettings[] */

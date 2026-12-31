@@ -31,6 +31,13 @@ using namespace DirectX::SimpleMath;
 
 namespace TEN::Renderer::Graphics
 {
+	struct GpuPart
+	{
+		const char* Name = nullptr;
+		float Time = 0.0f;			 // Milliseconds.
+		long long ShadedPixels = -1; // Runs of pixel shaders, negative if not counted.
+	};
+
 	class IGraphicsDevice
 	{
 	public:
@@ -129,12 +136,14 @@ namespace TEN::Renderer::Graphics
 
 		virtual void Present() = 0;
 
-		// Time the GPU spends between both calls. Results come some frames later, in order.
-		virtual void BeginGpuTimer() = 0;
+		// Time the GPU spends on each part of a frame. EndGpuPart() ends a part, the next one begins there; without a running timer
+		// it does nothing. If pixels are counted, results also have the runs of pixel shaders (which costs a little time itself).
+		virtual void BeginGpuTimer(bool countPixels) = 0;
+		virtual void EndGpuPart(const char* name) = 0;
 		virtual void EndGpuTimer() = 0;
 
-		// Milliseconds of the oldest result not read yet: no value if it is still to come, negative if it is lost.
-		virtual std::optional<float> ReadGpuTimer() = 0;
+		// Parts of the oldest result not read yet: no value if it is still to come, empty if it is lost.
+		virtual std::optional<std::vector<GpuPart>> ReadGpuTimer() = 0;
 
 		// Bytes of the GPU's own memory which the game uses, and how many the system grants it. Zeros if unknown.
 		virtual std::pair<unsigned long long, unsigned long long> GetGpuMemoryUse() = 0;

@@ -36,20 +36,35 @@ float3 ReconstructPositionFromDepth(float2 uv)
     return position.xyz / position.w;
 }
 
-float ReconstructViewDepth(float2 uv)
+float GetViewDepth(float depth)
 {
-    float depth = DepthTexture.SampleLevel(PointWrapSampler, uv, 0.0f).x;
     // RenderView uses a perspective projection; view Z does not depend on screen XY.
     float z = depth * InverseProjection._33 + InverseProjection._43;
     float w = depth * InverseProjection._34 + InverseProjection._44;
     return z / w;
 }
 
+float ReconstructViewDepth(float2 uv)
+{
+    return GetViewDepth(DepthTexture.SampleLevel(PointWrapSampler, uv, 0.0f).x);
+}
+
+// At half size, each pixel stands for the upper left one of four.
+float GetHalfSizeViewDepth(int2 pixel)
+{
+    return GetViewDepth(DepthTexture.Load(int3(pixel * 2, 0)).x);
+}
+
 float PS(PixelShaderInput input) : SV_Target
 {
     float4 output;
 
-    float2 noiseScale = ViewportSize / 4.0f;
+#ifdef HALF_SIZE
+    input.UV = (floor(input.Position.xy) * 2.0f + 0.5f) * TexelSize;
+    float2 noiseUV = input.Position.xy / 4.0f;
+#else
+    float2 noiseUV = input.UV * (ViewportSize / 4.0f);
+#endif
 
     float3 position = ReconstructPositionFromDepth(input.UV);
     float3 encodedNormal = NormalsTexture.Sample(PointWrapSampler, input.UV).xyz;
@@ -62,7 +77,7 @@ float PS(PixelShaderInput input) : SV_Target
         return float4(1.0f, 1.0f, 1.0f, 1.0f);
 
     float3 normal = DecodeNormal(encodedNormal);
-    float3 randomVec = NoiseTexture.Sample(PointWrapSampler, input.UV * noiseScale).xyz;
+    float3 randomVec = NoiseTexture.Sample(PointWrapSampler, noiseUV).xyz;
 
     float3 tangent = normalize(randomVec - normal * dot(randomVec, normal));
     float3 bitangent = SafeNormalize(cross(normal, tangent));
@@ -145,4 +160,58 @@ float PSBlur(PixelShaderInput input) : SV_Target
     }
 
     return (result / bZ);
+}
+
+// Like PSBlur, at half size. A step is two pixels wide, so what lies at another depth is left out.
+float PSBlurHalf(PixelShaderInput input) : SV_Target
+{
+    int2 pixel = (int2)input.Position.xy;
+    float baseColor = SSAOTexture.Load(int3(pixel, 0)).x;
+    float baseDepth = GetHalfSizeViewDepth(pixel);
+    float tolerance = 64.0f + abs(baseDepth) * 0.04f;
+    float result = 0.0f;
+    float total = 0.0f;
+
+    [unroll]
+    for (int i = -2; i <= 2; i++)
+    {
+        [unroll]
+        for (int j = -2; j <= 2; j++)
+        {
+            int2 other = pixel + int2(i, j);
+            float color = SSAOTexture.Load(int3(other, 0)).x;
+            float difference = color - baseColor;
+            float weight = exp(-0.5f * (i * i + j * j) / (SIGMA * SIGMA) - 0.5f * difference * difference / (BSIGMA * BSIGMA));
+
+            weight *= saturate(1.0f - abs(GetHalfSizeViewDepth(other) - baseDepth) / tolerance);
+            result += weight * color;
+            total += weight;
+        }
+    }
+
+    return result / total;
+}
+
+// Full size from half size: between the nearest pixels, those at the depth of this one count most.
+float PSUpsample(PixelShaderInput input) : SV_Target
+{
+    int2 pixel = (int2)input.Position.xy;
+    int2 corner = pixel >> 1;
+    float2 position = (pixel & 1) * 0.5f;
+    float depth = GetViewDepth(DepthTexture.Load(int3(pixel, 0)).x);
+    float result = 0.0f;
+    float total = 0.0f;
+
+    [unroll]
+    for (int i = 0; i < 4; i++)
+    {
+        int2 offset = int2(i & 1, i >> 1);
+        float2 share = lerp(1.0f - position, position, (float2)offset);
+        float weight = share.x * share.y / (1.0f + abs(depth) * 0.002f + abs(GetHalfSizeViewDepth(corner + offset) - depth));
+
+        result += weight * SSAOTexture.Load(int3(corner + offset, 0)).x;
+        total += weight;
+    }
+
+    return result / total;
 }

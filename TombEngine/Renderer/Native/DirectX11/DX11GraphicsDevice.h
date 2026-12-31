@@ -45,12 +45,22 @@ namespace TEN::Renderer::Native::DirectX11
 
 		struct GpuTimer
 		{
+			struct Part
+			{
+				const char*			Name   = nullptr;
+				ComPtr<ID3D11Query> End	   = nullptr;
+				ComPtr<ID3D11Query> Pixels = nullptr;
+			};
+
 			ComPtr<ID3D11Query> Disjoint = nullptr;
 			ComPtr<ID3D11Query> Begin	 = nullptr;
-			ComPtr<ID3D11Query> End		 = nullptr;
+			ComPtr<ID3D11Query> Pixels	 = nullptr; // Of the part that is not ended yet, if pixels are counted.
+			std::vector<Part>	Parts	 = {};
 		};
 
 		std::deque<GpuTimer> _gpuTimers; // The last one is running between BeginGpuTimer() and EndGpuTimer().
+		bool _isGpuTimerRunning = false;
+		ComPtr<ID3D11Query> CreateQuery(D3D11_QUERY type);
 
 		std::unique_ptr<CommonStates> _renderStates = nullptr;
 
@@ -197,9 +207,10 @@ namespace TEN::Renderer::Native::DirectX11
 		void BindShader(ShaderStage shaderStage, IShader* shader, bool forceNull) override;
 
 		void Present() override;
-		void BeginGpuTimer() override;
+		void BeginGpuTimer(bool countPixels) override;
+		void EndGpuPart(const char* name) override;
 		void EndGpuTimer() override;
-		std::optional<float> ReadGpuTimer() override;
+		std::optional<std::vector<GpuPart>> ReadGpuTimer() override;
 		std::pair<unsigned long long, unsigned long long> GetGpuMemoryUse() override;
 		void ClearState() override;
 

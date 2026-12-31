@@ -143,6 +143,21 @@ namespace TEN::Renderer::Utils
 		Load(Shader::GBufferBatchedStatics, "GBuffer", "Objects", ShaderType::Vertex, batched);
 	}
 
+	void ShaderManager::LoadSavingShaders()
+	{
+		auto halfSize = std::map<std::string, std::string>{};
+		halfSize["HALF_SIZE"] = "";
+
+		auto solid = std::map<std::string, std::string>{};
+		solid["SOLID"] = "";
+
+		Load(Shader::SsaoHalf, "SSAO", "", ShaderType::Pixel, halfSize);
+		Load(Shader::SsaoBlurHalf, "SSAO", "BlurHalf", ShaderType::Pixel, {});
+		Load(Shader::SsaoUpsample, "SSAO", "Upsample", ShaderType::Pixel, {});
+		Load(Shader::GlowAdd, "PostProcess", "GlowAdd", ShaderType::Pixel, {});
+		Load(Shader::GBufferSolid, "GBuffer", "", ShaderType::Pixel, solid);
+	}
+
 	void ShaderManager::LoadShaders(int width, int height, bool recompileAAShaders)
 	{
 		TENLog("Loading shaders...", LogLevel::Info);
@@ -160,6 +175,7 @@ namespace TEN::Renderer::Utils
 		LoadCommonShaders();
 		LoadPostprocessShaders();
 		LoadBatchedShaders();
+		LoadSavingShaders();
 	}
 
 	void ShaderManager::Bind(Shader shader, bool forceNull)

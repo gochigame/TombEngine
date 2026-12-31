@@ -6,6 +6,7 @@
 #include "Game/camera.h"
 #include "Game/control/control.h"
 #include "Renderer/Graphics/VRAMTracker.h"
+#include "Scripting/Include/Flow/ScriptInterfaceFlowHandler.h"
 #include "Specific/clock.h"
 #include "Specific/configuration.h"
 #include "Specific/EngineMain.h"
@@ -93,7 +94,7 @@ namespace TEN::Renderer
 			"\"tick\":{},\"time\":{:.3f},\"frame\":{:.3f},\"control\":{:.3f},\"mirrors\":{:.3f},\"rooms\":{:.3f},\"update\":{:.3f},\"draw\":{:.3f},\"present\":{:.3f},"
 			"\"eye\":[{},{},{}],\"target\":[{},{},{}],\"room\":{},"
 			"\"roomsDrawn\":{},\"draws\":{},\"roomDraws\":{},\"staticDraws\":{},\"instancedStaticDraws\":{},\"moveableDraws\":{},\"spriteDraws\":{},"
-			"\"sortedDraws\":{},\"shadowDraws\":{},\"triangles\":{},\"sortedFaces\":{},\"bufferUpdates\":{},\"vramMB\":{:.1f},\"cardMemoryMB\":{:.1f},\"cardBudgetMB\":{:.1f}",
+			"\"sortedDraws\":{},\"shadowDraws\":{},\"triangles\":{},\"sortedFaces\":{},\"bufferUpdates\":{},\"vramMB\":{:.1f},\"cardMemoryMB\":{:.1f},\"cardBudgetMB\":{:.1f},\"savings\":{},\"focus\":{}",
 			GlobalCounter, std::chrono::duration<float, std::milli>(time - startTime).count(), std::chrono::duration<float, std::milli>(time - lastTime).count(),
 			ControlPhaseTimeSum, _measuredMirrorsTime, _measuredRoomsTime, _measuredUpdateTime, _measuredDrawTime, presentTime,
 			Camera.pos.x, Camera.pos.y, Camera.pos.z, Camera.target.x, Camera.target.y, Camera.target.z, Camera.pos.RoomNumber,
@@ -101,15 +102,28 @@ namespace TEN::Renderer
 			_numSpritesDrawCalls + _numInstancedSpritesDrawCalls,
 			_numSortedRoomsDrawCalls + _numSortedMoveablesDrawCalls + _numSortedStaticsDrawCalls + _numSortedSpritesDrawCalls,
 			_numShadowMapDrawCalls, _numTriangles, _measuredSortedFaces, _numConstantBufferUpdates, vram.GetTotal() / MEGABYTE,
-			memory.first / MEGABYTE, memory.second / MEGABYTE));
+			memory.first / MEGABYTE, memory.second / MEGABYTE,
+			g_GameFlow->GetSettings()->Graphics.Savings, (SDL_GetWindowFlags(g_Platform->GetSDL3Window()) & SDL_WINDOW_INPUT_FOCUS) != 0));
 
 		while (!lines.empty())
 		{
-			auto gpuTime = _graphicsDevice->ReadGpuTimer();
-			if (!gpuTime.has_value())
+			auto parts = _graphicsDevice->ReadGpuTimer();
+			if (!parts.has_value())
 				break;
 
-			file << fmt::format("{{{},\"gpu\":{:.3f}}}\n", lines.front(), *gpuTime);
+			// Milliseconds and runs of pixel shaders of each part.
+			auto times = std::string{};
+			auto pixels = std::string{};
+			float gpuTime = parts->empty() ? -1.0f : 0.0f;
+			for (const auto& part : *parts)
+			{
+				gpuTime += part.Time;
+				times += fmt::format("{}\"{}\":{:.3f}", times.empty() ? "" : ",", part.Name, part.Time);
+				if (part.ShadedPixels >= 0)
+					pixels += fmt::format("{}\"{}\":{}", pixels.empty() ? "" : ",", part.Name, part.ShadedPixels);
+			}
+
+			file << fmt::format("{{{},\"gpu\":{:.3f},\"parts\":{{{}}},\"pixels\":{{{}}}}}\n", lines.front(), gpuTime, times, pixels);
 			lines.pop_front();
 		}
 

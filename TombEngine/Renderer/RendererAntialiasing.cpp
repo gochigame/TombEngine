@@ -5,7 +5,7 @@ using namespace TEN::Renderer::Graphics;
 
 namespace TEN::Renderer
 {
-	void Renderer::ApplyAntialiasing(IRenderSurface2D* renderTarget, RenderView& view)
+	void Renderer::ApplyAntialiasing(IRenderSurface2D* renderTarget, RenderView& view, bool isPostProcessNext)
 	{
 		switch (g_Configuration.AntialiasingMode)
 		{
@@ -13,7 +13,7 @@ namespace TEN::Renderer
 			break;
 
 		case AntialiasingMode::Low:
-			ApplyFXAA(_renderTarget.get(), _gameCamera);
+			ApplyFXAA(_renderTarget.get(), _gameCamera, isPostProcessNext);
 			break;
 
 		case AntialiasingMode::Medium:
@@ -104,7 +104,7 @@ namespace TEN::Renderer
 		_graphicsDevice->SetInputLayout(_vertexInputLayout.get());
 	}
 
-	void Renderer::ApplyFXAA(IRenderSurface2D* renderTarget, RenderView& view)
+	void Renderer::ApplyFXAA(IRenderSurface2D* renderTarget, RenderView& view, bool isPostProcessNext)
 	{
 		SetBlendMode(BlendMode::Opaque, true);
 		SetCullMode(CullMode::CounterClockwise, true);
@@ -119,6 +119,20 @@ namespace TEN::Renderer
 		_graphicsDevice->SetPrimitiveType(PrimitiveType::TriangleList);
 		_graphicsDevice->SetInputLayout(_fullScreenVertexInputLayout.get());
 		_graphicsDevice->BindVertexBuffer(_fullscreenTriangleVertexBuffer.get());
+
+		if (isPostProcessNext && IsSavingEnabled(RenderSaving::FewerCopies))
+		{
+			_shaders.Bind(Shader::Fxaa);
+			_stPostProcessBuffer.ViewportSize = Vector2i(_graphicsDevice->GetScreenWidth(), _graphicsDevice->GetScreenHeight());
+			UpdateConstantBuffer(&_stPostProcessBuffer, _cbPostProcessBuffer.get());
+
+			_graphicsDevice->BindRenderTarget(_postProcessRenderTarget[0]->GetRenderTarget(), nullptr);
+			BindRenderTargetAsTexture(TextureRegister::ColorMap, renderTarget->GetRenderTarget(), SamplerStateRegister::AnisotropicClamp);
+			DrawTriangles(3, 0);
+
+			_isSceneInPostProcessTarget = true;
+			return;
+		}
 
 		// Copy render target to temp render target.
 		_graphicsDevice->ClearRenderTarget2D(_postProcessRenderTarget[0]->GetRenderTarget(), Colors::Transparent);

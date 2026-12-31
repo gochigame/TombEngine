@@ -141,7 +141,9 @@ PixelShaderOutput PS(PixelShaderInput input)
 
 	float4 color = Texture.Sample(AnisotropicClampSampler, input.UV);
 
+#ifndef SOLID // Without a discard, the GPU can test and write depth before this shader.
 	DoAlphaTest(color);
+#endif
 	
 	float4 emissive = EmissiveTexture.Sample(AnisotropicClampSampler, input.UV) * GetEmissiveIntensity();
 	float specular = ORSHTexture.Sample(AnisotropicClampSampler, input.UV).z;

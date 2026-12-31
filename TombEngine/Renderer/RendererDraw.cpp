@@ -2269,6 +2269,7 @@ namespace TEN::Renderer
 		_prevFrameItemCollectionNumber = _itemCollectionNumber;
 		BindSceneState();
 		DrawMirrorPanes(view);
+		_graphicsDevice->EndGpuPart("mirrors");
 		auto roomsTime = std::chrono::high_resolution_clock::now();
 		CollectMirrors(view);
 		CollectRooms(view, false);
@@ -2324,6 +2325,8 @@ namespace TEN::Renderer
 
 		BindSceneState();
 
+		_graphicsDevice->EndGpuPart("shadows");
+
 		// Draw skybox to paraboloid
 		DrawHorizonAndSkyForReflections(view);
 
@@ -2348,6 +2351,8 @@ namespace TEN::Renderer
 		// Draw horizon and sky.
 		DrawHorizonAndSky(_renderTarget->GetDepthTarget(), view);
 
+		_graphicsDevice->EndGpuPart("sky");
+
 		// Build G-Buffer (normals + depth).
 		_graphicsDevice->ClearRenderTarget2D(_normalsAndMaterialIndexRenderTarget->GetRenderTarget(), Colors::Transparent);
 		_graphicsDevice->ClearRenderTarget2D(_depthRenderTarget->GetRenderTarget(), Colors::Black); // Black is DEPTH_FAR.
@@ -2363,10 +2368,12 @@ namespace TEN::Renderer
 		// Render G-Buffer pass.
 		PrepareStaticBatches(view);
 		DoRenderPass(RendererPass::GBuffer, view, true);
+		_graphicsDevice->EndGpuPart("gbuffer");
 
 		// Calculate ambient occlusion.
 		if (g_GameFlow->GetSettings()->Graphics.AmbientOcclusion && g_Configuration.EnableAmbientOcclusion)
 			CalculateSSAO(view);
+		_graphicsDevice->EndGpuPart("occlusion");
 
 		_graphicsDevice->SetPrimitiveType(PrimitiveType::TriangleList);
 		_graphicsDevice->SetInputLayout(_vertexInputLayout.get());
@@ -2378,6 +2385,7 @@ namespace TEN::Renderer
 		_graphicsDevice->BindRenderTarget(_renderTarget->GetRenderTarget(), _renderTarget->GetDepthTarget());
 
 		DoRenderPass(RendererPass::Opaque, view, true);
+		_graphicsDevice->EndGpuPart("opaque");
 		DrawMirrorPanePictures();
 		DoRenderPass(RendererPass::Additive, view, true);
 		DoRenderPass(RendererPass::Distortion, view, true);
@@ -2399,6 +2407,8 @@ namespace TEN::Renderer
 		DrawLines3D(view);
 		DrawTriangles3D(view);
 
+		_graphicsDevice->EndGpuPart("transparent");
+
 		// Copy current scene to the reflections render target for the next frame.
 		// RT -> LRRT
 		CopyRenderTargetAndDownscale(_renderTarget.get(), _legacyReflectionsRenderTarget.get(), POSTPROCESS_DOWNSCALE_FACTOR, view);
@@ -2410,6 +2420,7 @@ namespace TEN::Renderer
 		ApplyDistortion(_renderTarget.get(), view);
 		ApplyDOF(_renderTarget.get(), view);
 		ApplyGlow(_renderTarget.get(), view);
+		_graphicsDevice->EndGpuPart("glow");
 
 		// Draw HUD-space object renders after DOF so they are not blurred by scene depth.
 		if (renderMode == SceneRenderMode::Full && g_GameFlow->LastGameStatus == GameStatus::Normal)
@@ -2425,11 +2436,13 @@ namespace TEN::Renderer
 		// Apply the antialiasing, now 3D geometry and 3D HUD are antialiased
 		// FXAA: RT -> PPRT0, PPRT0 -> RT
 		// SMAA: RT -> ..., ... -> RT
-		ApplyAntialiasing(_renderTarget.get(), view);
+		ApplyAntialiasing(_renderTarget.get(), view, true);
+		_graphicsDevice->EndGpuPart("antialiasing");
 
 		// Now we can apply the color grade, lens flare, cinematic bars and post process effects
 		// RT -> PPRT0, [PPRT0 -> PPRT1], PPRT1 -> PPRT0, PPRT0 -> RT
 		DrawPostprocess(renderTarget, view, renderMode);
+		_graphicsDevice->EndGpuPart("postprocess");
 
 		// Draw text and 2D HUD
 		ClearDrawPhaseDisplaySprites();
@@ -2456,6 +2469,7 @@ namespace TEN::Renderer
 		}
 
 		_staticBatchesReady = false;
+		_graphicsDevice->EndGpuPart("text");
 
 		time2 = std::chrono::high_resolution_clock::now();
 		_timeFrame = (std::chrono::duration_cast<ns>(time2 - time1)).count() / 1000000;
@@ -2780,11 +2794,22 @@ namespace TEN::Renderer
 		}
 
 		// Draw room geometry first if applicable for a given pass.
+		bool isSolidFirst = pass == RendererPass::GBuffer && IsSavingEnabled(RenderSaving::SolidFirst);
 		if (pass != RendererPass::Transparent && pass != RendererPass::GunFlashes)
-			DrawRooms(view, pass);
+			DrawRooms(view, pass, isSolidFirst ? RoomFaces::Solid : RoomFaces::All);
 
 		// Draw all objects.
 		DrawObjects(pass, view, true, true, true, true);
+
+		// Faces with holes last, so that what stands before them hides them.
+		if (isSolidFirst)
+		{
+			_graphicsDevice->SetPrimitiveType(PrimitiveType::TriangleList);
+			_graphicsDevice->SetInputLayout(_vertexInputLayout.get());
+			SetBlendMode(BlendMode::Opaque);
+			SetCullMode(CullMode::CounterClockwise);
+			DrawRooms(view, pass, RoomFaces::WithHoles);
+		}
 
 		// If mirrors are in view, render mirrored objects for every mirror.
 		if (drawMirrors && !view.Mirrors.empty())
@@ -3283,7 +3308,7 @@ namespace TEN::Renderer
 		}
 	}
 
-	void Renderer::DrawRooms(RenderView& view, RendererPass rendererPass)
+	void Renderer::DrawRooms(RenderView& view, RendererPass rendererPass, RoomFaces faces)
 	{
 		if (rendererPass == RendererPass::CollectTransparentFaces)
 		{
@@ -3313,7 +3338,7 @@ namespace TEN::Renderer
 		{
 			if (rendererPass == RendererPass::GBuffer)
 			{
-				_shaders.Bind(Shader::GBuffer);
+				_shaders.Bind(faces == RoomFaces::Solid ? Shader::GBufferSolid : Shader::GBuffer);
 				_shaders.Bind(Shader::GBufferRooms);
 			}
 			else
@@ -3384,6 +3409,9 @@ namespace TEN::Renderer
 					for (const auto& bucket : room.Buckets)
 					{
 						if (((animated == 1) ^ bucket.Animated) || bucket.NumVertices == 0)
+							continue;
+
+						if (faces != RoomFaces::All && (bucket.BlendMode == BlendMode::Opaque) != (faces == RoomFaces::Solid))
 							continue;
 
 						int passes = rendererPass == RendererPass::Opaque && bucket.BlendMode == BlendMode::AlphaTest ? 2 : 1;
@@ -3800,7 +3828,11 @@ namespace TEN::Renderer
 		InterpolateCamera(interpFactor);
 
 		if (!MeasureFile.empty())
-			_graphicsDevice->BeginGpuTimer();
+		{
+			// Counting pixels takes time itself, so only some frames do.
+			static int frame = 0;
+			_graphicsDevice->BeginGpuTimer(frame++ % 8 == 0);
+		}
 
 		RenderScene(_backBuffer.get(), _gameCamera);
 
@@ -3985,8 +4017,17 @@ namespace TEN::Renderer
 
 		_graphicsDevice->BindRenderTarget(_SSAORenderTarget->GetRenderTarget(), nullptr);
 
-        // Both passes cover every pixel at full resolution.
-		RendererViewport viewport = { 0, 0, _graphicsDevice->GetScreenWidth(), _graphicsDevice->GetScreenHeight(), 0.0f, 1.0f };
+		// Both passes cover every pixel at full resolution, or one of four; then a third pass fills in the others.
+		bool isHalf = IsSavingEnabled(RenderSaving::HalfAmbientOcclusion);
+		RendererViewport fullViewport = { 0, 0, _graphicsDevice->GetScreenWidth(), _graphicsDevice->GetScreenHeight(), 0.0f, 1.0f };
+		auto viewport = fullViewport;
+		if (isHalf)
+		{
+			viewport.Width = (viewport.Width + 1) / 2;
+			viewport.Height = (viewport.Height + 1) / 2;
+			_shaders.Bind(Shader::SsaoHalf);
+		}
+
 		_graphicsDevice->SetViewport(viewport);
 		_graphicsDevice->SetScissor(viewport);
 	
@@ -4007,13 +4048,24 @@ namespace TEN::Renderer
 		DrawTriangles(3, 0);
 
 		// Blur step.
-		_shaders.Bind(Shader::SsaoBlur);
+		_shaders.Bind(isHalf ? Shader::SsaoBlurHalf : Shader::SsaoBlur);
 
-		_graphicsDevice->BindRenderTarget(_SSAOBlurredRenderTarget->GetRenderTarget(), nullptr);
+		_graphicsDevice->BindRenderTarget((isHalf ? _SSAOHalfRenderTarget : _SSAOBlurredRenderTarget)->GetRenderTarget(), nullptr);
 
 		BindRenderTargetAsTexture(TextureRegister::SSAO, _SSAORenderTarget->GetRenderTarget(), SamplerStateRegister::PointWrap);
- 
+
 		DrawTriangles(3, 0);
+
+		if (isHalf)
+		{
+			_shaders.Bind(Shader::SsaoUpsample);
+			_graphicsDevice->SetViewport(fullViewport);
+			_graphicsDevice->SetScissor(fullViewport);
+			_graphicsDevice->BindRenderTarget(_SSAOBlurredRenderTarget->GetRenderTarget(), nullptr);
+			BindRenderTargetAsTexture(TextureRegister::SSAO, _SSAOHalfRenderTarget->GetRenderTarget(), SamplerStateRegister::PointWrap);
+
+			DrawTriangles(3, 0);
+		}
 
 		_doingFullscreenPass = false;
 	}

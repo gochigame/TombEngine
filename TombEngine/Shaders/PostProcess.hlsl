@@ -395,6 +395,12 @@ float4 PSGlowCombine(PixelShaderInput input) : SV_Target
     return float4(outc, 1);
 }
 
+// For BlendMode::Screen, which is SoftAddBlend().
+float4 PSGlowAdd(PixelShaderInput input) : SV_Target
+{
+    return float4(saturate(GlowTexture.Sample(LinearClampSampler, input.UV).rgb * GlowIntensity), 1.0f);
+}
+
 // Scales the screen and converts it to I420 (BT.709, limited range) for video recording. Render target has 8 bits per
 // pixel and holds the planes one after another, in the same order as in memory. ViewportSize is the size of the video.
 float4 PSVideoFrame(PixelShaderInput input) : SV_Target

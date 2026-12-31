@@ -86,6 +86,7 @@ namespace TEN::Scripting
 		bool AmbientOcclusion = true;
 		bool FlameHeatHaze = true;
 		bool Skinning = true;
+		int Savings = 0;
 
 		static void Register(sol::table& parent);
 	};
