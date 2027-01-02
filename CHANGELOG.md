@@ -28,6 +28,7 @@ TombEngine releases are located in this repository (alongside with Tomb Editor):
 
 * Fixed freeze in levels with rings of portals or many branching portals.
 * Collecting visible rooms takes less time in levels with many portals.
+* Views with more than 4 mirrors take less time in levels with many doors and portals.
 * Fixed dotted lines on borders of rooms whose faces have holes with soft edges, such as grass.
 * Fixed collision with several overlapping or adjoining solid statics, where only the last one was heeded and the player could be pushed through or thrown over the others.
 * Fixed line of sight and shots going through sloped or stepped ground where a floor or ceiling portal spans several sectors.

@@ -77,6 +77,7 @@ namespace TEN::Renderer
 
 	void Renderer::InitializeMirrorPanes()
 	{
+		_doorPortals.clear();
 		for (auto& room : _rooms)
 			room.MirrorPanes.clear();
 
@@ -140,8 +141,9 @@ namespace TEN::Renderer
 	std::vector<RendererDoor*> Renderer::GetShutDoorPortals()
 	{
 		auto portals = std::vector<RendererDoor*>{};
-		for (const auto& item : g_Level.Items)
+		for (int i = 0; i < g_Level.Items.size(); i++)
 		{
+			const auto& item = g_Level.Items[i];
 			if (item.ObjectNumber == NO_VALUE || item.RoomNumber == NO_VALUE || !item.Data.is<DOOR_DATA>())
 				continue;
 
@@ -152,25 +154,36 @@ namespace TEN::Renderer
 				continue;
 			}
 
-			// Portal must face the door, stand on its sill and be no wider than its sector. It lies at the sector's edge.
-			auto sectorCenter = Vector3(
-				(floor(item.Pose.Position.x / (float)BLOCK(1)) + 0.5f) * BLOCK(1), 0.0f,
-				(floor(item.Pose.Position.z / (float)BLOCK(1)) + 0.5f) * BLOCK(1));
-			short yaw = item.Pose.Orientation.y;
-			for (auto& room : _rooms)
+			// Going through all portals takes long in large levels, so it is only done again if the door was moved.
+			// Flipped rooms keep their portals: they are swapped as a whole, and both are searched.
+			auto [it, isNew] = _doorPortals.try_emplace(i);
+			auto& found = it->second;
+			if (isNew || found.DoorPose != item.Pose || found.DoorRoomNumber != item.RoomNumber)
 			{
-				for (auto& portal : room.Doors)
+				found = { item.Pose, item.RoomNumber, {} };
+
+				// Portal must face the door, stand on its sill and be no wider than its sector. It lies at the sector's edge.
+				auto sectorCenter = Vector3(
+					(floor(item.Pose.Position.x / (float)BLOCK(1)) + 0.5f) * BLOCK(1), 0.0f,
+					(floor(item.Pose.Position.z / (float)BLOCK(1)) + 0.5f) * BLOCK(1));
+				short yaw = item.Pose.Orientation.y;
+				for (auto& room : _rooms)
 				{
-					const auto& box = portal.Aabb;
-					if (abs((portal.Normal.x * phd_sin(yaw)) + (portal.Normal.z * phd_cos(yaw))) > 0.5f &&
-						abs(box.Center.x - sectorCenter.x) + box.Extents.x <= BLOCK(0.5f) + 1.0f &&
-						abs(box.Center.z - sectorCenter.z) + box.Extents.z <= BLOCK(0.5f) + 1.0f &&
-						abs(box.Center.y + box.Extents.y - item.Pose.Position.y) <= CLICK(1))
+					for (auto& portal : room.Doors)
 					{
-						portals.push_back(&portal);
+						const auto& box = portal.Aabb;
+						if (abs((portal.Normal.x * phd_sin(yaw)) + (portal.Normal.z * phd_cos(yaw))) > 0.5f &&
+							abs(box.Center.x - sectorCenter.x) + box.Extents.x <= BLOCK(0.5f) + 1.0f &&
+							abs(box.Center.z - sectorCenter.z) + box.Extents.z <= BLOCK(0.5f) + 1.0f &&
+							abs(box.Center.y + box.Extents.y - item.Pose.Position.y) <= CLICK(1))
+						{
+							found.Portals.push_back(&portal);
+						}
 					}
 				}
 			}
+
+			portals.insert(portals.end(), found.Portals.begin(), found.Portals.end());
 		}
 
 		return portals;

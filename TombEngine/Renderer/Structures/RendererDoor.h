@@ -1,5 +1,7 @@
 #pragma once
+#include <vector>
 #include <SimpleMath.h>
+#include "Math/Objects/Pose.h"
 
 namespace TEN::Renderer::Structures
 {
@@ -13,6 +15,14 @@ namespace TEN::Renderer::Structures
 		Vector3 Normal;
 		Vector4 AbsoluteVertices[4];
 		BoundingBox Aabb; // Bounds of absolute vertices.
+	};
+
+	// Portals which a door fills when it is shut, from both sides, and where it stood when they were found.
+	struct RendererDoorPortals
+	{
+		Pose DoorPose;
+		int DoorRoomNumber = 0;
+		std::vector<RendererDoor*> Portals;
 	};
 
 	// Portal which can be looked through from the camera, with its bounds on the screen.
